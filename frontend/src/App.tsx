@@ -6,15 +6,17 @@ import {
   Paperclip,
   Send,
   PhoneOff,
+  Phone,
   Video,
+  Mic,
   MicOff,
+  Volume2,
   Search,
   ChevronLeft,
   ChevronRight,
   X,
   Image as ImageIcon,
   MoreHorizontal,
-  ArrowRight,
   Sprout,
   BookOpen,
   FolderOpen,
@@ -23,7 +25,36 @@ import {
 /* ==========================================
    Types
 ========================================== */
-export type ScreenName = 'Title' | 'Day0Cutscene' | 'Prologue' | 'Dialogue' | 'Chat' | 'Exploration' | 'InspectModal' | 'Flashback' | 'Glitch' | 'VideoCall' | 'MemoryNotebook' | 'TemporaryEnding';
+export type ScreenName = 'Title' | 'Day0Cutscene' | 'Prologue' | 'Dialogue' | 'Chat' | 'Exploration' | 'InspectModal' | 'Flashback' | 'Glitch' | 'VideoCall' | 'MemoryNotebook' | 'Day5Selection' | 'EndingA' | 'EndingB';
+
+export type Day5Choice = 'answer' | 'ignore' | 'confront';
+
+/* ==========================================
+   Day 5 Branch Parser
+   선택지 -> (조건) -> 결과 화면을 테이블로 정의하고,
+   choice에 해당하는 규칙을 순서대로 평가해 첫 매치를 반환한다.
+========================================== */
+interface Day5BranchContext {
+  sufficientClueScore: boolean;
+}
+
+interface Day5BranchRule {
+  choice: Day5Choice;
+  condition?: (ctx: Day5BranchContext) => boolean;
+  target: ScreenName;
+}
+
+const DAY5_BRANCH_RULES: Day5BranchRule[] = [
+  { choice: 'answer', condition: ctx => ctx.sufficientClueScore, target: 'EndingB' },
+  { choice: 'answer', target: 'EndingA' },
+  { choice: 'ignore', target: 'EndingA' },
+  { choice: 'confront', target: 'EndingA' },
+];
+
+const resolveDay5Branch = (choice: Day5Choice, ctx: Day5BranchContext): ScreenName => {
+  const rule = DAY5_BRANCH_RULES.find(r => r.choice === choice && (!r.condition || r.condition(ctx)));
+  return rule?.target ?? 'EndingA';
+};
 
 export interface DialogueLine {
   speaker: string;
@@ -836,33 +867,188 @@ const GlitchScreen: React.FC = () => (
   </div>
 );
 
-const TemporaryEndingScreen: React.FC = () => (
-  <div className="w-full h-full bg-black flex flex-col items-center justify-center text-white relative">
-    <div className="text-center animate-fade-in-up">
-      <h1 className="text-5xl font-serif mb-6 text-red-600 font-bold tracking-widest">END OF DEMO</h1>
-      <p className="text-neutral-400 text-lg max-w-md mx-auto leading-relaxed">
-        현재 구현된 프로토타입은 여기까지입니다.<br/>
-        플레이해주셔서 감사합니다.
+const Day5SelectionScreen: React.FC<{ onChoice: (choice: Day5Choice) => void; sufficientClueScore: boolean }> = ({ onChoice, sufficientClueScore }) => {
+  const [callerRevealed, setCallerRevealed] = useState(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => setCallerRevealed(true), 1800);
+    return () => clearTimeout(t);
+  }, []);
+
+  return (
+    <div className="w-full h-full bg-neutral-950 relative overflow-hidden flex flex-col items-center justify-center text-white">
+      <div className="absolute inset-0 bg-gradient-to-b from-neutral-900 to-black opacity-90" />
+
+      <div className="relative z-10 flex flex-col items-center gap-2">
+        <div className="w-24 h-24 rounded-full bg-neutral-800 border-2 border-neutral-600 flex items-center justify-center mb-4 animate-pulse">
+          <Phone size={36} className="text-neutral-400" />
+        </div>
+        <span className="text-sm tracking-widest text-neutral-500 font-mono">영상통화 수신</span>
+        <h2 className="text-3xl font-serif font-bold min-h-[2.5em] flex items-center">
+          {!callerRevealed ? (
+            <span className="text-neutral-600">알 수 없는 발신자</span>
+          ) : (
+            <span className="text-amber-100 animate-fade-in">소피</span>
+          )}
+        </h2>
+      </div>
+
+      <div className="relative z-10 mt-16 flex flex-col items-center gap-5">
+        <button
+          onClick={() => onChoice('answer')}
+          className={`relative px-10 py-4 rounded-lg font-bold text-neutral-900 bg-amber-500 hover:bg-amber-400 transition-colors focus:outline-none focus:ring-4 focus:ring-amber-300 ${sufficientClueScore ? 'shadow-[0_0_30px_rgba(245,158,11,0.6)]' : 'animate-unstable-glow'}`}
+        >
+          전화를 받는다
+        </button>
+        <div className="flex gap-4">
+          <button
+            onClick={() => onChoice('ignore')}
+            className="px-6 py-3 rounded font-medium text-neutral-300 bg-neutral-800/80 hover:bg-neutral-700 border border-neutral-700 transition-colors focus:outline-none focus:ring-2 focus:ring-neutral-500"
+          >
+            무시한다
+          </button>
+          <button
+            onClick={() => onChoice('confront')}
+            className="px-6 py-3 rounded font-medium text-neutral-300 bg-neutral-800/80 hover:bg-neutral-700 border border-neutral-700 transition-colors focus:outline-none focus:ring-2 focus:ring-neutral-500"
+          >
+            소피 앞에서 확인한다
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const EndingAScreen: React.FC<{ onLoopBack: () => void }> = ({ onLoopBack }) => {
+  const [step, setStep] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    const sequence = async () => {
+      await new Promise(r => setTimeout(r, 1500)); if (cancelled) return; setStep(1);
+      await new Promise(r => setTimeout(r, 2500)); if (cancelled) return; setStep(2);
+      await new Promise(r => setTimeout(r, 2000)); if (cancelled) return; setStep(3);
+      await new Promise(r => setTimeout(r, 1800)); if (cancelled) return; onLoopBack();
+    };
+    sequence();
+    return () => { cancelled = true; };
+  }, [onLoopBack]);
+
+  return (
+    <div className="w-full h-full bg-neutral-950 flex flex-col items-center justify-center text-center px-10 relative overflow-hidden">
+      <h1 className={`text-4xl font-serif font-bold text-amber-100 mb-6 transition-opacity duration-1000 ${step >= 1 ? 'opacity-100' : 'opacity-0'}`}>
+        완벽한 새장
+      </h1>
+      <p className={`text-neutral-400 text-lg max-w-lg leading-relaxed transition-opacity duration-1000 ${step >= 2 ? 'opacity-100' : 'opacity-0'}`}>
+        모든 것이 다시, 완벽하게 제자리로 돌아온다.<br/>
+        의심도, 흠집도 남지 않은 채로.
+      </p>
+      <p className={`mt-10 text-xs tracking-[0.3em] text-neutral-600 font-mono transition-opacity duration-700 ${step >= 3 ? 'opacity-100' : 'opacity-0'}`}>
+        저장 데이터가 초기화되었습니다 · 불러오기 비활성화
       </p>
     </div>
-    <button onClick={() => window.location.reload()} className="absolute bottom-20 px-8 py-3 bg-neutral-800 hover:bg-neutral-700 text-white rounded transition-colors focus:outline-none focus:ring-2 focus:ring-neutral-500">
-      처음으로 돌아가기
-    </button>
-  </div>
-);
+  );
+};
 
-const DeveloperScreenSelector: React.FC<{ 
-  currentScreen: ScreenName; 
+const EndingBScreen: React.FC = () => {
+  const [step, setStep] = useState(0);
+
+  useEffect(() => {
+    const sequence = async () => {
+      await new Promise(r => setTimeout(r, 1200)); setStep(1);
+      await new Promise(r => setTimeout(r, 1800)); setStep(2);
+      await new Promise(r => setTimeout(r, 2200)); setStep(3);
+      await new Promise(r => setTimeout(r, 2500)); setStep(4);
+      await new Promise(r => setTimeout(r, 2500)); setStep(5);
+    };
+    sequence();
+  }, []);
+
+  const dissolved = step >= 2;
+
+  return (
+    <div className="w-full h-full relative overflow-hidden bg-neutral-950">
+      {/* Style A -> Style B transition layer */}
+      <div
+        className="absolute inset-0 transition-all duration-[2000ms] ease-out"
+        style={{
+          filter: dissolved ? 'grayscale(0) contrast(1)' : 'grayscale(1) contrast(1.2)',
+          backgroundColor: dissolved ? '#f4f6f8' : '#171717',
+        }}
+      >
+        {step === 1 && (
+          <>
+            <div className="absolute inset-0 bg-white/10 mix-blend-overlay animate-pulse pointer-events-none" />
+            <div className="w-full h-1 bg-white absolute top-1/3 animate-scanline mix-blend-overlay" />
+          </>
+        )}
+
+        {!dissolved ? (
+          <div className="w-full h-full flex items-center justify-center text-neutral-600 font-mono text-lg">
+            [ 흑백 영상통화 연결 중... ]
+          </div>
+        ) : (
+          <div className="w-full h-full flex flex-col">
+            {/* Modern flat video call UI */}
+            <div className="flex-1 relative flex items-center justify-center bg-slate-100 border-b border-slate-200">
+              <div className={`flex flex-col items-center gap-3 text-slate-500 transition-opacity duration-1000 ${step >= 3 ? 'opacity-100' : 'opacity-0'}`}>
+                <div className="w-56 h-56 rounded-xl bg-slate-200 border border-slate-300 flex items-center justify-center">
+                  <span className="text-sm text-slate-400 text-center px-4">[ 진짜 소피 — 눈가가 붉고 지친 얼굴 ]</span>
+                </div>
+                <span className="font-sans text-sm text-slate-500">소피</span>
+              </div>
+
+              {step >= 4 && (
+                <div className="absolute bottom-6 right-6 w-32 h-24 bg-white rounded-lg shadow-md border border-slate-200 flex items-center justify-center animate-fade-in">
+                  <span className="text-[10px] text-slate-400 text-center px-2">[ 빛바랜 편지 클로즈업 ]</span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-center gap-6 bg-white py-6 border-t border-slate-200">
+              <button className="p-4 bg-slate-100 hover:bg-slate-200 rounded-full text-slate-600 transition-colors"><Mic size={22} /></button>
+              <button className="p-4 bg-slate-100 hover:bg-slate-200 rounded-full text-slate-600 transition-colors"><Video size={22} /></button>
+              <button className="p-4 bg-slate-100 hover:bg-slate-200 rounded-full text-slate-600 transition-colors"><Volume2 size={22} /></button>
+              <button className="p-4 bg-red-500 hover:bg-red-600 rounded-full text-white transition-colors shadow-md"><PhoneOff size={22} /></button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {step >= 5 && (
+        <div className="absolute inset-0 bg-white flex flex-col items-center justify-center px-10 text-center animate-fade-in z-20">
+          <p className="text-slate-800 font-serif text-xl md:text-2xl leading-relaxed max-w-xl mb-10">
+            "그는 실존한 적이 없었다. 그러나 그가 전한 마지막 말은, 진짜였다."
+          </p>
+          <button
+            onClick={() => window.location.reload()}
+            className="px-8 py-3 bg-slate-800 hover:bg-slate-700 text-white rounded transition-colors focus:outline-none focus:ring-2 focus:ring-slate-400"
+          >
+            처음으로 돌아가기
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const DeveloperScreenSelector: React.FC<{
+  currentScreen: ScreenName;
   setScreen: (s: ScreenName) => void;
   setDay: (d: number) => void;
   resetDay1State: () => void;
-}> = ({ currentScreen, setScreen, setDay, resetDay1State }) => {
+  sufficientClueScore: boolean;
+  setSufficientClueScore: (v: boolean) => void;
+}> = ({ currentScreen, setScreen, setDay, resetDay1State, sufficientClueScore, setSufficientClueScore }) => {
   const screens: {label: string, id: ScreenName, d: number}[] = [
     { label: 'Title', id: 'Title', d: 0 }, { label: 'Day 0 Cutscene', id: 'Day0Cutscene', d: 0 }, { label: 'Prologue', id: 'Prologue', d: 0 },
-    { label: 'Day 1 Dialogue', id: 'Dialogue', d: 1 }, { label: 'Day 1 Exploration', id: 'Exploration', d: 1 }, 
-    { label: 'Day 2 Dialogue', id: 'Dialogue', d: 2 }, { label: 'Chat (Day 5)', id: 'Chat', d: 5 }, 
-    { label: 'Video Call', id: 'VideoCall', d: 5 }, { label: 'Glitch Effect', id: 'Glitch', d: 3 }, 
-    { label: 'Flashback', id: 'Flashback', d: 2 }, { label: 'Ending', id: 'TemporaryEnding', d: 0 }
+    { label: 'Day 1 Dialogue', id: 'Dialogue', d: 1 }, { label: 'Day 1 Exploration', id: 'Exploration', d: 1 },
+    { label: 'Day 2 Dialogue', id: 'Dialogue', d: 2 }, { label: 'Chat (Day 5)', id: 'Chat', d: 5 },
+    { label: 'Video Call', id: 'VideoCall', d: 5 }, { label: 'Glitch Effect', id: 'Glitch', d: 3 },
+    { label: 'Flashback', id: 'Flashback', d: 2 },
+    { label: 'Day 5 · 선택', id: 'Day5Selection', d: 5 },
+    { label: 'Ending A (새장)', id: 'EndingA', d: 0 },
+    { label: 'Ending B (트루엔딩)', id: 'EndingB', d: 0 },
   ];
 
   return (
@@ -870,7 +1056,7 @@ const DeveloperScreenSelector: React.FC<{
       <div className="text-xs font-bold text-amber-500 mb-2 px-1 border-b border-neutral-700 pb-1 text-center">Dev Panel</div>
       <div className="flex flex-col gap-1">
         {screens.map(s => (
-          <button 
+          <button
             key={s.label}
             onClick={() => { setDay(s.d); setScreen(s.id); }}
             className={`px-3 py-2 text-[11px] font-mono rounded text-left truncate transition-colors focus:outline-none focus:ring-1 focus:ring-amber-500 ${currentScreen === s.id ? 'bg-amber-600 text-white font-bold' : 'bg-neutral-800 text-neutral-400 hover:bg-neutral-700 hover:text-white'}`}
@@ -879,12 +1065,18 @@ const DeveloperScreenSelector: React.FC<{
           </button>
         ))}
       </div>
-      <div className="mt-4 pt-2 border-t border-neutral-700">
-         <button 
+      <div className="mt-4 pt-2 border-t border-neutral-700 flex flex-col gap-1">
+         <button
             onClick={resetDay1State}
             className="w-full px-2 py-1 text-[10px] bg-red-900/50 hover:bg-red-800 text-red-200 rounded transition-colors"
           >
             [TEST] Day 1 상태 초기화
+          </button>
+          <button
+            onClick={() => setSufficientClueScore(!sufficientClueScore)}
+            className="w-full px-2 py-1 text-[10px] bg-blue-900/50 hover:bg-blue-800 text-blue-200 rounded transition-colors"
+          >
+            [TEST] 실마리 지수: {sufficientClueScore ? '충분 (4+/5)' : '부족'}
           </button>
       </div>
     </div>
@@ -905,6 +1097,7 @@ export default function App() {
   const [firstMemoryText, setFirstMemoryText] = useState("");
   const [day1PhotoFlipped, setDay1PhotoFlipped] = useState(false);
   const [day1RequiredClueComplete, setDay1RequiredClueComplete] = useState(false);
+  const [sufficientClueScore, setSufficientClueScore] = useState(true);
 
   // Handlers
   const openModal = (id: string) => { setInspectClueId(id); setPrevScreen(currentScreen); setCurrentScreen('InspectModal'); };
@@ -924,6 +1117,10 @@ export default function App() {
     setClues(prev => prev.map(c => c.id === 'c1' ? { ...c, acquired: false } : c));
     setCurrentDay(1);
     setCurrentScreen('Exploration');
+  };
+
+  const handleDay5Choice = (choice: Day5Choice) => {
+    setCurrentScreen(resolveDay5Branch(choice, { sufficientClueScore }));
   };
 
   const renderScreen = () => {
@@ -995,8 +1192,12 @@ export default function App() {
         return <FlashbackScreen onClose={() => setCurrentScreen('Exploration')} />;
       case 'Glitch':
         return <GlitchScreen />;
-      case 'TemporaryEnding':
-        return <TemporaryEndingScreen />;
+      case 'Day5Selection':
+        return <Day5SelectionScreen onChoice={handleDay5Choice} sufficientClueScore={sufficientClueScore} />;
+      case 'EndingA':
+        return <EndingAScreen onLoopBack={resetDay1State} />;
+      case 'EndingB':
+        return <EndingBScreen />;
       default:
         return <div className="p-10 text-white">Error: Unknown Screen</div>;
     }
@@ -1026,6 +1227,14 @@ export default function App() {
           100% { clip-path: inset(5% 0 80% 0); transform: translate(2px, -2px); }
         }
         @keyframes scanline { 0% { transform: translateY(-100vh); } 100% { transform: translateY(100vh); } }
+        @keyframes unstable-glow {
+          0%, 100% { box-shadow: 0 0 30px rgba(245,158,11,0.6); }
+          30% { box-shadow: 0 0 5px rgba(245,158,11,0.1); }
+          45% { box-shadow: 0 0 25px rgba(245,158,11,0.5); }
+          60% { box-shadow: 0 0 2px rgba(245,158,11,0.05); }
+          80% { box-shadow: 0 0 20px rgba(245,158,11,0.4); }
+        }
+        .animate-unstable-glow { animation: unstable-glow 1.8s infinite; }
         .perspective-1000 { perspective: 1000px; }
         .custom-scrollbar::-webkit-scrollbar { width: 8px; }
         .custom-scrollbar::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); border-radius: 4px; }
@@ -1040,11 +1249,14 @@ export default function App() {
       {renderScreen()}
       
       {/* Dev Tools Layer */}
-      {/* <DeveloperScreenSelector 
-      currentScreen={currentScreen} 
-      setScreen={setCurrentScreen} 
-      setDay={setCurrentDay} 
-      resetDay1State={resetDay1State} /> */}
+      <DeveloperScreenSelector
+        currentScreen={currentScreen}
+        setScreen={setCurrentScreen}
+        setDay={setCurrentDay}
+        resetDay1State={resetDay1State}
+        sufficientClueScore={sufficientClueScore}
+        setSufficientClueScore={setSufficientClueScore}
+      />
     </GameViewport>
   );
 }
