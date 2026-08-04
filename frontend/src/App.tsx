@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ScreenName } from './game/screenTypes';
 import { MOCK_DIALOGUE_DAY1 } from './data/day1';
-import { MOCK_DIALOGUE_DAY2 } from './data/day2';
+import { createDay2Dialogue } from './data/day2';
 import { INITIAL_CLUES } from './data/clues';
 import { GameViewport } from './components/common/GameViewport';
 import { GameHeader } from './components/common/GameHeader';
@@ -9,8 +9,11 @@ import { TitleScreen } from './screens/title/TitleScreen';
 import { Day0CutsceneScreen } from './screens/day0/Day0CutsceneScreen';
 import { PrologueScreen } from './screens/prologue/PrologueScreen';
 import { Day1DialogueScreen } from './screens/day1/Day1DialogueScreen';
+import { Day2DialogueScreen } from './screens/day2/Day2DialogueScreen';
 import { Day1ExplorationScreen } from './screens/day1/Day1ExplorationScreen';
+import { Day2ExplorationScreen } from './screens/day2/Day2ExplorationScreen';
 import { Day1InspectModal } from './screens/day1/Day1InspectModal';
+import { Day2InspectModal } from './screens/day2/Day2InspectModal';
 import { ChatScreen } from './screens/shared/ChatScreen';
 import { VideoCallScreen } from './screens/shared/VideoCallScreen';
 import { MemoryNotebookScreen } from './screens/shared/MemoryNotebookScreen';
@@ -34,6 +37,7 @@ export default function App() {
   const [firstMemoryText, setFirstMemoryText] = useState("");
   const [day1PhotoFlipped, setDay1PhotoFlipped] = useState(false);
   const [day1RequiredClueComplete, setDay1RequiredClueComplete] = useState(false);
+  const [day2RequiredClueComplete, setDay2RequiredClueComplete] = useState(false);
 
   // Handlers
   const openModal = (id: string) => { setInspectClueId(id); setPrevScreen(currentScreen); setCurrentScreen('InspectModal'); };
@@ -66,32 +70,84 @@ export default function App() {
       case 'Prologue':
         return <PrologueScreen onComplete={() => { setCurrentDay(1); setCurrentScreen('Dialogue'); }} />;
       case 'Dialogue':
-        return <Day1DialogueScreen
-                 day={currentDay}
-                 dialogueData={currentDay === 1 ? MOCK_DIALOGUE_DAY1 : MOCK_DIALOGUE_DAY2}
-                 onNextScreen={setCurrentScreen}
-                 firstMemoryText={firstMemoryText}
-                 setFirstMemoryText={setFirstMemoryText}
-               />;
+        if (currentDay === 2) {
+          return (
+            <Day2DialogueScreen
+              dialogueData={createDay2Dialogue(firstMemoryText)}
+              onNextScreen={setCurrentScreen}
+            />
+          );
+        }
+
+        return (
+          <Day1DialogueScreen
+            day={1}
+            dialogueData={MOCK_DIALOGUE_DAY1}
+            onNextScreen={setCurrentScreen}
+            firstMemoryText={firstMemoryText}
+            setFirstMemoryText={setFirstMemoryText}
+          />
+        );
       case 'Exploration':
-        return <Day1ExplorationScreen
-                 day={currentDay}
-                 clues={clues}
-                 openModal={openModal}
-                 openNotebook={openNotebook}
-                 onTempNextDay={() => { setCurrentDay(2); setCurrentScreen('Dialogue'); }}
-                 day1RequiredClueComplete={day1RequiredClueComplete}
-               />;
+        if (currentDay === 2) {
+          return (
+            <Day2ExplorationScreen
+              clues={clues}
+              openModal={openModal}
+              openNotebook={openNotebook}
+              onNextDay={() => {
+                setCurrentDay(3);
+                setCurrentScreen('TemporaryEnding');
+              }}
+              day2RequiredClueComplete={day2RequiredClueComplete}
+            />
+          );
+        }
+
+        return (
+          <Day1ExplorationScreen
+            day={1}
+            clues={clues}
+            openModal={openModal}
+            openNotebook={openNotebook}
+            onTempNextDay={() => {
+              setCurrentDay(2);
+              setCurrentScreen('Dialogue');
+            }}
+            day1RequiredClueComplete={day1RequiredClueComplete}
+          />
+        );
       case 'InspectModal':
+        if (currentDay === 2) {
+          return (
+            <>
+              <Day2ExplorationScreen
+                clues={clues}
+                openModal={() => {}}
+                openNotebook={openNotebook}
+                onNextDay={() => {}}
+                day2RequiredClueComplete={day2RequiredClueComplete}
+              />
+              <Day2InspectModal
+                clueId={inspectClueId || 'c2'}
+                clues={clues}
+                onClose={closeModal}
+                onAcquire={handleAcquireClue}
+                day2RequiredClueComplete={day2RequiredClueComplete}
+                setDay2RequiredClueComplete={setDay2RequiredClueComplete}
+              />
+            </>
+          );
+        }
+
         return (
           <>
-            {/* Keep Exploration rendered underneath */}
             <Day1ExplorationScreen
-              day={currentDay}
+              day={1}
               clues={clues}
               openModal={() => {}}
               openNotebook={openNotebook}
-              onTempNextDay={()=>{}}
+              onTempNextDay={() => {}}
               day1RequiredClueComplete={day1RequiredClueComplete}
             />
             <Day1InspectModal
@@ -113,12 +169,20 @@ export default function App() {
       case 'MemoryNotebook':
         return (
           <>
-            <Day1DialogueScreen
-            day={currentDay}
-            dialogueData={MOCK_DIALOGUE_DAY1}
-            onNextScreen={()=>{}}
-            firstMemoryText=""
-            setFirstMemoryText={()=>{}} />
+            {currentDay === 2 ? (
+              <Day2DialogueScreen
+                dialogueData={createDay2Dialogue(firstMemoryText)}
+                onNextScreen={() => {}}
+              />
+            ) : (
+              <Day1DialogueScreen
+                day={1}
+                dialogueData={MOCK_DIALOGUE_DAY1}
+                onNextScreen={() => {}}
+                firstMemoryText={firstMemoryText}
+                setFirstMemoryText={setFirstMemoryText}
+              />
+            )}
             <MemoryNotebookScreen clues={clues} onClose={closeNotebook} />
           </>
         );

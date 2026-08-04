@@ -3,6 +3,37 @@ import type { DialogueLine } from '../game/types';
 export const MOCK_DIALOGUE_DAY1: DialogueLine[] = [
   { speaker: "소피", text: "노아, 정신이 들어? 다행이다..." },
   { speaker: "노아", text: "여긴... 우리 집? 머리가 너무 아파." },
-  { speaker: "소피", text: "사고가 있었어. 병원에서 퇴원해서 막 집에 온 참이야." },
-  { speaker: "소피", text: "기억나는 게 있어? 우리가 처음 만난 날이라든가..." },
+  { speaker: "소피", text: "사고가 있었어. 의사가 기억이 조금 혼란스러울 수 있다고 했어." },
+  { speaker: "소피", text: "기억나는 일을 천천히 말로 정리하면 회복에 도움이 된대." },
+  { speaker: "소피", text: "우리 처음 만난 날은 어때? 가장 먼저 떠오르는 게 있어?" },
 ];
+
+export const DAY1_DIALOGUE_SUBTITLE = "귀환";
+
+export const DAY1_DIALOGUE_OBJECTIVE = "소피와 대화하고 기억을 떠올리기";
+
+export const DAY1_MEMORY_PROMPT = "처음 만난 날을 떠올려 보세요.";
+
+export const DAY1_MEMORY_RECORDED_TEXT = "기억 단편이 기록되었습니다.";
+
+export const DAY1_MEMORY_NOTE_LABEL = "기억 노트 ①";
+
+export const DAY1_MEMORY_GLITCH_TEXT = "학습 데이터 저장 완료";
+
+export const DAY1_EXPLORATION_OBJECTIVE = "침실에서 사진을 찾아 날짜를 확인하기";
+
+export const DAY1_CLUE_CONFIRMED_BANNER = "✓ 필수 실마리를 확인했습니다 (1/1)";
+
+export const DAY1_DRESSER_ENTER_LABEL = "앞으로 이동";
+
+export const DAY1_BED_MEMORY_LABEL = "기억을 떠올리기";
+
+export const DAY1_PHOTO_INSPECT_LABEL = "조사하기";
+
+export const DAY1_PLANT_INSPECT_TEXT = "평범한 화분이다.";
+
+export const DAY1_DRAWER_INSPECT_TEXT = "서랍 안에는 낡은 물건들이 가지런히 정리되어 있다.";
+
+export const DAY1_BACK_TO_ROOM_LABEL = "뒤로";
+
+export const DAY1_BED_FLASHBACK_TEXT = "소피와의 기억... 이 방에서 웃음소리가 가득했어.";
