@@ -60,7 +60,7 @@ export default function App() {
   const renderScreen = () => {
     switch(currentScreen) {
       case 'Title':
-        return <TitleScreen onStartGame={() => setCurrentScreen('Day0Cutscene')} />;
+        return <TitleScreen onStartGame={() => setCurrentScreen('Prologue')} />;
       case 'Day0Cutscene':
         return <Day0CutsceneScreen onComplete={() => setCurrentScreen('Prologue')} />;
       case 'Prologue':
