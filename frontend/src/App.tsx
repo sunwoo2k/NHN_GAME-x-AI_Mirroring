@@ -21,28 +21,43 @@ import {
   BookOpen,
   FolderOpen,
   Star,
+  Pill,
 } from 'lucide-react';
 /* ==========================================
    Types
 ========================================== */
-export type ScreenName = 'Title' | 'Day0Cutscene' | 'Prologue' | 'Dialogue' | 'Chat' | 'Exploration' | 'InspectModal' | 'Flashback' | 'Glitch' | 'VideoCall' | 'MemoryNotebook' | 'Day5Selection' | 'EndingA' | 'EndingB';
+export type ScreenName = 'Title' | 'Day0Cutscene' | 'Prologue' | 'Dialogue' | 'Chat' | 'Exploration' | 'InspectModal' | 'Flashback' | 'Glitch' | 'VideoCall' | 'MemoryNotebook' | 'Day4Choice' | 'Day5Selection' | 'EndingA' | 'EndingB';
 
+export type Day4Choice = 'investigate' | 'letGo';
 export type Day5Choice = 'answer' | 'ignore' | 'confront';
 
 /* ==========================================
-   Day 5 Branch Parser
-   선택지 -> (조건) -> 결과 화면을 테이블로 정의하고,
-   choice에 해당하는 규칙을 순서대로 평가해 첫 매치를 반환한다.
+   Branch Parser
+   각 Day의 선택지는 "choice -> (조건) -> 결과 화면" 규칙의 테이블로 정의된다.
+   choice에 해당하는 규칙을 순서대로 평가해 조건을 만족하는 첫 규칙을 반환하고,
+   해당하는 규칙이 없으면 fallback을 반환한다. 규칙에 target 외의 부가 정보
+   (예: 단서 해금 여부)를 실어 보내고 싶으면 rule 타입을 확장하면 된다.
 ========================================== */
+interface BranchRule<TChoice extends string, TCtx> {
+  choice: TChoice;
+  condition?: (ctx: TCtx) => boolean;
+  target: ScreenName;
+}
+
+function resolveBranch<TChoice extends string, TCtx, TRule extends BranchRule<TChoice, TCtx>>(
+  rules: TRule[],
+  choice: TChoice,
+  ctx: TCtx,
+  fallback: TRule
+): TRule {
+  return rules.find(r => r.choice === choice && (!r.condition || r.condition(ctx))) ?? fallback;
+}
+
 interface Day5BranchContext {
   sufficientClueScore: boolean;
 }
 
-interface Day5BranchRule {
-  choice: Day5Choice;
-  condition?: (ctx: Day5BranchContext) => boolean;
-  target: ScreenName;
-}
+type Day5BranchRule = BranchRule<Day5Choice, Day5BranchContext>;
 
 const DAY5_BRANCH_RULES: Day5BranchRule[] = [
   { choice: 'answer', condition: ctx => ctx.sufficientClueScore, target: 'EndingB' },
@@ -51,10 +66,18 @@ const DAY5_BRANCH_RULES: Day5BranchRule[] = [
   { choice: 'confront', target: 'EndingA' },
 ];
 
-const resolveDay5Branch = (choice: Day5Choice, ctx: Day5BranchContext): ScreenName => {
-  const rule = DAY5_BRANCH_RULES.find(r => r.choice === choice && (!r.condition || r.condition(ctx)));
-  return rule?.target ?? 'EndingA';
-};
+const DAY5_FALLBACK_RULE: Day5BranchRule = { choice: 'ignore', target: 'EndingA' };
+
+interface Day4BranchRule extends BranchRule<Day4Choice, undefined> {
+  unlocksFinalClue: boolean;
+}
+
+const DAY4_BRANCH_RULES: Day4BranchRule[] = [
+  { choice: 'investigate', unlocksFinalClue: true, target: 'Chat' },
+  { choice: 'letGo', unlocksFinalClue: false, target: 'Chat' },
+];
+
+const DAY4_FALLBACK_RULE: Day4BranchRule = { choice: 'letGo', unlocksFinalClue: false, target: 'Chat' };
 
 export interface DialogueLine {
   speaker: string;
@@ -127,7 +150,8 @@ export const INITIAL_CLUES: Clue[] = [
   { id: 'c1', title: '우리의 첫 날', description: 'Day 1 - 05.12, 함께 찍은 폴라로이드 사진.', acquired: false },
   { id: 'c2', title: '낡은 일기장', description: '서랍 속 깊은 곳에 숨겨져 있던 일기장.', acquired: false },
   { id: 'c3', title: '부서진 액자', description: '누군가 고의로 망가뜨린 듯한 흔적이 있다.', acquired: false },
-  { id: 'c4', title: '의문의 처방전', description: '이름이 지워진 약봉투. 알 수 없는 성분들.', acquired: false }
+  { id: 'c4', title: '의문의 처방전', description: '이름이 지워진 약봉투. 알 수 없는 성분들.', acquired: false },
+  { id: 'c5', title: '위화감의 조각', description: '집요하게 파고든 끝에야 겨우 보이는, 설명되지 않는 단서.', acquired: false }
 ];
 
 /* ==========================================
@@ -608,16 +632,21 @@ const DialogueScreen: React.FC<{
   );
 };
 
-const ExplorationScreen: React.FC<{ 
+const DAY4_HOTSPOT_CLUE_IDS = ['c2', 'c3', 'c4'];
+
+const ExplorationScreen: React.FC<{
   day: number; clues: Clue[]; openModal: (clueId: string) => void; openNotebook: () => void;
-  onTempNextDay: () => void; day1RequiredClueComplete: boolean;
-}> = ({ day, clues, openModal, openNotebook, onTempNextDay, day1RequiredClueComplete }) => {
-  
+  onTempNextDay: () => void; day1RequiredClueComplete: boolean; onDay4Complete: () => void;
+}> = ({ day, clues, openModal, openNotebook, onTempNextDay, day1RequiredClueComplete, onDay4Complete }) => {
+
   // Calculate acquired count based on specific day rules
-  const acquiredCount = day === 1 
-    ? clues.filter(c => c.id === 'c1' && c.acquired).length 
+  const acquiredCount = day === 1
+    ? clues.filter(c => c.id === 'c1' && c.acquired).length
+    : day === 4
+    ? clues.filter(c => DAY4_HOTSPOT_CLUE_IDS.includes(c.id) && c.acquired).length
     : clues.filter(c => c.acquired).length;
-  const totalCount = day === 1 ? 1 : clues.length;
+  const totalCount = day === 1 ? 1 : day === 4 ? DAY4_HOTSPOT_CLUE_IDS.length : clues.length;
+  const day4Complete = day === 4 && acquiredCount === DAY4_HOTSPOT_CLUE_IDS.length;
 
   return (
     <div className="w-full h-full bg-neutral-800 relative">
@@ -625,13 +654,13 @@ const ExplorationScreen: React.FC<{
         [ 거실 배경 ]
       </div>
 
-      <ObjectiveNote text={day === 1 ? "방 안을 둘러보고 단서를 찾으세요." : "단서를 더 수집하세요."} />
+      <ObjectiveNote text={day === 1 ? "방 안을 둘러보고 단서를 찾으세요." : day === 4 ? "쌓여가는 위화감의 정체를 찾아보세요." : "단서를 더 수집하세요."} />
       <MemoryCounter acquired={acquiredCount} total={totalCount} />
       <MemoryNoteButton onClick={openNotebook} />
 
       {/* Day 1 Photo Hotspot */}
       {day === 1 && (
-        <button 
+        <button
           aria-label="사진 액자 조사"
           className="absolute left-[20%] top-[40%] w-32 h-32 border-4 border-dashed border-amber-500/80 hover:border-amber-400 bg-amber-500/20 cursor-pointer flex items-center justify-center group z-40 transition-all focus:outline-none focus:ring-4 focus:ring-amber-500"
           onClick={() => openModal('c1')}
@@ -645,11 +674,57 @@ const ExplorationScreen: React.FC<{
 
       {/* Day 1 Progression Button */}
       {day === 1 && day1RequiredClueComplete && (
-        <button 
-          onClick={onTempNextDay} 
+        <button
+          onClick={onTempNextDay}
           className="absolute bottom-28 right-1/2 translate-x-1/2 px-10 py-4 font-bold text-neutral-900 bg-amber-500 hover:bg-amber-400 rounded-lg z-40 animate-bounce shadow-[0_0_20px_rgba(245,158,11,0.4)] focus:outline-none focus:ring-4 focus:ring-amber-300 transition-colors"
         >
           Day 2로 이동
+        </button>
+      )}
+
+      {/* Day 4 Hotspots */}
+      {day === 4 && (
+        <>
+          <button
+            aria-label="낡은 일기장 조사"
+            className="absolute left-[15%] top-[35%] w-28 h-28 border-4 border-dashed border-amber-500/80 hover:border-amber-400 bg-amber-500/20 cursor-pointer flex items-center justify-center group z-40 transition-all focus:outline-none focus:ring-4 focus:ring-amber-500"
+            onClick={() => openModal('c2')}
+          >
+            <span className="absolute -top-10 bg-black/90 text-amber-200 px-3 py-1 border border-amber-700/50 text-sm font-bold opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap rounded pointer-events-none shadow-md">
+              낡은 일기장 조사
+            </span>
+            <BookOpen size={28} className="text-amber-500/50 group-hover:text-amber-400/80 transition-colors" />
+          </button>
+          <button
+            aria-label="부서진 액자 조사"
+            className="absolute left-[45%] top-[55%] w-28 h-28 border-4 border-dashed border-amber-500/80 hover:border-amber-400 bg-amber-500/20 cursor-pointer flex items-center justify-center group z-40 transition-all focus:outline-none focus:ring-4 focus:ring-amber-500"
+            onClick={() => openModal('c3')}
+          >
+            <span className="absolute -top-10 bg-black/90 text-amber-200 px-3 py-1 border border-amber-700/50 text-sm font-bold opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap rounded pointer-events-none shadow-md">
+              부서진 액자 조사
+            </span>
+            <ImageIcon size={28} className="text-amber-500/50 group-hover:text-amber-400/80 transition-colors" />
+          </button>
+          <button
+            aria-label="의문의 처방전 조사"
+            className="absolute left-[72%] top-[38%] w-28 h-28 border-4 border-dashed border-amber-500/80 hover:border-amber-400 bg-amber-500/20 cursor-pointer flex items-center justify-center group z-40 transition-all focus:outline-none focus:ring-4 focus:ring-amber-500"
+            onClick={() => openModal('c4')}
+          >
+            <span className="absolute -top-10 bg-black/90 text-amber-200 px-3 py-1 border border-amber-700/50 text-sm font-bold opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap rounded pointer-events-none shadow-md">
+              의문의 처방전 조사
+            </span>
+            <Pill size={28} className="text-amber-500/50 group-hover:text-amber-400/80 transition-colors" />
+          </button>
+        </>
+      )}
+
+      {/* Day 4 Progression Button */}
+      {day4Complete && (
+        <button
+          onClick={onDay4Complete}
+          className="absolute bottom-28 right-1/2 translate-x-1/2 px-10 py-4 font-bold text-neutral-900 bg-amber-500 hover:bg-amber-400 rounded-lg z-40 animate-bounce shadow-[0_0_20px_rgba(245,158,11,0.4)] focus:outline-none focus:ring-4 focus:ring-amber-300 transition-colors"
+        >
+          생각을 정리한다
         </button>
       )}
     </div>
@@ -867,6 +942,30 @@ const GlitchScreen: React.FC = () => (
   </div>
 );
 
+const Day4ChoiceScreen: React.FC<{ onChoice: (choice: Day4Choice) => void }> = ({ onChoice }) => (
+  <div className="w-full h-full bg-neutral-950 relative overflow-hidden flex flex-col items-center justify-center text-white text-center px-10">
+    <span className="text-sm tracking-widest text-neutral-500 font-mono mb-4">DAY 4 · 밤</span>
+    <h2 className="text-2xl font-serif font-bold text-amber-100 mb-10 max-w-lg leading-relaxed">
+      모아둔 단서들이 하나의 위화감으로 겹쳐진다.<br/>
+      이 감각을, 어떻게 할 것인가.
+    </h2>
+    <div className="flex gap-4">
+      <button
+        onClick={() => onChoice('investigate')}
+        className="px-8 py-4 rounded-lg font-bold text-neutral-900 bg-amber-500 hover:bg-amber-400 transition-colors shadow-[0_0_20px_rgba(245,158,11,0.4)] focus:outline-none focus:ring-4 focus:ring-amber-300"
+      >
+        더 깊이 파고든다
+      </button>
+      <button
+        onClick={() => onChoice('letGo')}
+        className="px-8 py-4 rounded font-medium text-neutral-300 bg-neutral-800/80 hover:bg-neutral-700 border border-neutral-700 transition-colors focus:outline-none focus:ring-2 focus:ring-neutral-500"
+      >
+        애써 무시한다
+      </button>
+    </div>
+  </div>
+);
+
 const Day5SelectionScreen: React.FC<{ onChoice: (choice: Day5Choice) => void; sufficientClueScore: boolean }> = ({ onChoice, sufficientClueScore }) => {
   const [callerRevealed, setCallerRevealed] = useState(false);
 
@@ -1034,18 +1133,19 @@ const EndingBScreen: React.FC = () => {
 
 const DeveloperScreenSelector: React.FC<{
   currentScreen: ScreenName;
-  setScreen: (s: ScreenName) => void;
-  setDay: (d: number) => void;
-  resetDay1State: () => void;
+  goTo: (day: number, screen: ScreenName) => void;
+  resetProgress: () => void;
   sufficientClueScore: boolean;
-  setSufficientClueScore: (v: boolean) => void;
-}> = ({ currentScreen, setScreen, setDay, resetDay1State, sufficientClueScore, setSufficientClueScore }) => {
+  onToggleClueScoreTest: () => void;
+}> = ({ currentScreen, goTo, resetProgress, sufficientClueScore, onToggleClueScoreTest }) => {
   const screens: {label: string, id: ScreenName, d: number}[] = [
     { label: 'Title', id: 'Title', d: 0 }, { label: 'Day 0 Cutscene', id: 'Day0Cutscene', d: 0 }, { label: 'Prologue', id: 'Prologue', d: 0 },
     { label: 'Day 1 Dialogue', id: 'Dialogue', d: 1 }, { label: 'Day 1 Exploration', id: 'Exploration', d: 1 },
     { label: 'Day 2 Dialogue', id: 'Dialogue', d: 2 }, { label: 'Chat (Day 5)', id: 'Chat', d: 5 },
     { label: 'Video Call', id: 'VideoCall', d: 5 }, { label: 'Glitch Effect', id: 'Glitch', d: 3 },
     { label: 'Flashback', id: 'Flashback', d: 2 },
+    { label: 'Day 4 Exploration', id: 'Exploration', d: 4 },
+    { label: 'Day 4 · 선택', id: 'Day4Choice', d: 4 },
     { label: 'Day 5 · 선택', id: 'Day5Selection', d: 5 },
     { label: 'Ending A (새장)', id: 'EndingA', d: 0 },
     { label: 'Ending B (트루엔딩)', id: 'EndingB', d: 0 },
@@ -1058,7 +1158,7 @@ const DeveloperScreenSelector: React.FC<{
         {screens.map(s => (
           <button
             key={s.label}
-            onClick={() => { setDay(s.d); setScreen(s.id); }}
+            onClick={() => goTo(s.d, s.id)}
             className={`px-3 py-2 text-[11px] font-mono rounded text-left truncate transition-colors focus:outline-none focus:ring-1 focus:ring-amber-500 ${currentScreen === s.id ? 'bg-amber-600 text-white font-bold' : 'bg-neutral-800 text-neutral-400 hover:bg-neutral-700 hover:text-white'}`}
           >
             {s.label}
@@ -1067,13 +1167,13 @@ const DeveloperScreenSelector: React.FC<{
       </div>
       <div className="mt-4 pt-2 border-t border-neutral-700 flex flex-col gap-1">
          <button
-            onClick={resetDay1State}
+            onClick={resetProgress}
             className="w-full px-2 py-1 text-[10px] bg-red-900/50 hover:bg-red-800 text-red-200 rounded transition-colors"
           >
-            [TEST] Day 1 상태 초기화
+            [TEST] 진행 상태 초기화
           </button>
           <button
-            onClick={() => setSufficientClueScore(!sufficientClueScore)}
+            onClick={onToggleClueScoreTest}
             className="w-full px-2 py-1 text-[10px] bg-blue-900/50 hover:bg-blue-800 text-blue-200 rounded transition-colors"
           >
             [TEST] 실마리 지수: {sufficientClueScore ? '충분 (4+/5)' : '부족'}
@@ -1097,7 +1197,9 @@ export default function App() {
   const [firstMemoryText, setFirstMemoryText] = useState("");
   const [day1PhotoFlipped, setDay1PhotoFlipped] = useState(false);
   const [day1RequiredClueComplete, setDay1RequiredClueComplete] = useState(false);
-  const [sufficientClueScore, setSufficientClueScore] = useState(true);
+
+  // 실마리 지수: 5개 단서 중 4개 이상 확보하면 충분한 것으로 판정 (Day5 트루엔딩 분기 조건)
+  const sufficientClueScore = clues.filter(c => c.acquired).length >= 4;
 
   // Handlers
   const openModal = (id: string) => { setInspectClueId(id); setPrevScreen(currentScreen); setCurrentScreen('InspectModal'); };
@@ -1109,18 +1211,35 @@ export default function App() {
     setClues(prev => prev.map(c => c.id === id ? { ...c, acquired: true } : c));
   };
 
-  const goHome = () => { setCurrentScreen('Title'); setCurrentDay(0); };
+  // day와 screen은 항상 함께 바뀌는 경우가 많아 한 번에 옮겨주는 헬퍼.
+  // day를 유지한 채 화면만 바꾸는 전환(모달 열고 닫기 등)은 setCurrentScreen을 직접 쓴다.
+  const goTo = (day: number, screen: ScreenName) => {
+    setCurrentDay(day);
+    setCurrentScreen(screen);
+  };
 
-  const resetDay1State = () => {
+  const goHome = () => goTo(0, 'Title');
+
+  const resetProgress = () => {
     setDay1PhotoFlipped(false);
     setDay1RequiredClueComplete(false);
-    setClues(prev => prev.map(c => c.id === 'c1' ? { ...c, acquired: false } : c));
-    setCurrentDay(1);
-    setCurrentScreen('Exploration');
+    setClues(prev => prev.map(c => ({ ...c, acquired: false })));
+    goTo(1, 'Exploration');
+  };
+
+  const handleDay4Choice = (choice: Day4Choice) => {
+    const rule = resolveBranch(DAY4_BRANCH_RULES, choice, undefined, DAY4_FALLBACK_RULE);
+    if (rule.unlocksFinalClue) handleAcquireClue('c5');
+    goTo(5, rule.target);
   };
 
   const handleDay5Choice = (choice: Day5Choice) => {
-    setCurrentScreen(resolveDay5Branch(choice, { sufficientClueScore }));
+    setCurrentScreen(resolveBranch(DAY5_BRANCH_RULES, choice, { sufficientClueScore }, DAY5_FALLBACK_RULE).target);
+  };
+
+  const handleToggleClueScoreTest = () => {
+    const shouldFill = !sufficientClueScore;
+    setClues(prev => prev.map(c => c.id === 'c1' ? c : { ...c, acquired: shouldFill }));
   };
 
   const renderScreen = () => {
@@ -1130,7 +1249,7 @@ export default function App() {
       case 'Day0Cutscene':
         return <Day0CutsceneScreen onComplete={() => setCurrentScreen('Prologue')} />;
       case 'Prologue':
-        return <PrologueScreen onComplete={() => { setCurrentDay(1); setCurrentScreen('Dialogue'); }} />;
+        return <PrologueScreen onComplete={() => goTo(1, 'Dialogue')} />;
       case 'Dialogue':
         return <DialogueScreen 
                  day={currentDay} 
@@ -1140,25 +1259,27 @@ export default function App() {
                  setFirstMemoryText={setFirstMemoryText}
                />;
       case 'Exploration':
-        return <ExplorationScreen 
-                 day={currentDay} 
-                 clues={clues} 
-                 openModal={openModal} 
+        return <ExplorationScreen
+                 day={currentDay}
+                 clues={clues}
+                 openModal={openModal}
                  openNotebook={openNotebook}
-                 onTempNextDay={() => { setCurrentDay(2); setCurrentScreen('Dialogue'); }}
+                 onTempNextDay={() => goTo(2, 'Dialogue')}
                  day1RequiredClueComplete={day1RequiredClueComplete}
+                 onDay4Complete={() => setCurrentScreen('Day4Choice')}
                />;
       case 'InspectModal':
         return (
           <>
             {/* Keep Exploration rendered underneath */}
-            <ExplorationScreen 
-              day={currentDay} 
-              clues={clues} 
-              openModal={() => {}} 
+            <ExplorationScreen
+              day={currentDay}
+              clues={clues}
+              openModal={() => {}}
               openNotebook={openNotebook}
               onTempNextDay={()=>{}}
               day1RequiredClueComplete={day1RequiredClueComplete}
+              onDay4Complete={()=>{}}
             />
             <InspectModal 
               clueId={inspectClueId || 'c1'} 
@@ -1192,10 +1313,12 @@ export default function App() {
         return <FlashbackScreen onClose={() => setCurrentScreen('Exploration')} />;
       case 'Glitch':
         return <GlitchScreen />;
+      case 'Day4Choice':
+        return <Day4ChoiceScreen onChoice={handleDay4Choice} />;
       case 'Day5Selection':
         return <Day5SelectionScreen onChoice={handleDay5Choice} sufficientClueScore={sufficientClueScore} />;
       case 'EndingA':
-        return <EndingAScreen onLoopBack={resetDay1State} />;
+        return <EndingAScreen onLoopBack={resetProgress} />;
       case 'EndingB':
         return <EndingBScreen />;
       default:
@@ -1251,11 +1374,10 @@ export default function App() {
       {/* Dev Tools Layer */}
       <DeveloperScreenSelector
         currentScreen={currentScreen}
-        setScreen={setCurrentScreen}
-        setDay={setCurrentDay}
-        resetDay1State={resetDay1State}
+        goTo={goTo}
+        resetProgress={resetProgress}
         sufficientClueScore={sufficientClueScore}
-        setSufficientClueScore={setSufficientClueScore}
+        onToggleClueScoreTest={handleToggleClueScoreTest}
       />
     </GameViewport>
   );
