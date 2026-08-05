@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ScreenName } from './game/screenTypes';
 import { MOCK_DIALOGUE_DAY1 } from './data/day1';
 import { createDay2Dialogue } from './data/day2';
+import { DAY3_DIALOGUE_LINES } from './data/day3';
 import { INITIAL_CLUES } from './data/clues';
 import { GameViewport } from './components/common/GameViewport';
 import { GameHeader } from './components/common/GameHeader';
@@ -10,10 +11,14 @@ import { Day0CutsceneScreen } from './screens/day0/Day0CutsceneScreen';
 import { PrologueScreen } from './screens/prologue/PrologueScreen';
 import { Day1DialogueScreen } from './screens/day1/Day1DialogueScreen';
 import { Day2DialogueScreen } from './screens/day2/Day2DialogueScreen';
+import { Day3DialogueScreen } from './screens/day3/Day3DialogueScreen';
 import { Day1ExplorationScreen } from './screens/day1/Day1ExplorationScreen';
 import { Day2ExplorationScreen } from './screens/day2/Day2ExplorationScreen';
+import { Day3ExplorationScreen } from './screens/day3/Day3ExplorationScreen';
 import { Day1InspectModal } from './screens/day1/Day1InspectModal';
 import { Day2InspectModal } from './screens/day2/Day2InspectModal';
+import { Day3InspectModal } from './screens/day3/Day3InspectModal';
+import type { Day3FrameSide } from './screens/day3/Day3InspectModal';
 import { ChatScreen } from './screens/shared/ChatScreen';
 import { VideoCallScreen } from './screens/shared/VideoCallScreen';
 import { MemoryNotebookScreen } from './screens/shared/MemoryNotebookScreen';
@@ -21,7 +26,6 @@ import { FlashbackScreen } from './screens/shared/FlashbackScreen';
 import { GlitchScreen } from './screens/shared/GlitchScreen';
 import { TemporaryEndingScreen } from './screens/ending/TemporaryEndingScreen';
 import { MOCK_MESSAGES } from './data/chat';
-// import { DeveloperScreenSelector } from './components/developer/DeveloperScreenSelector'; // currently unused, uncomment together with the JSX usage at the bottom if re-enabling the dev panel
 
 /* ==========================================
    App State and Routing
@@ -38,6 +42,8 @@ export default function App() {
   const [day1PhotoFlipped, setDay1PhotoFlipped] = useState(false);
   const [day1RequiredClueComplete, setDay1RequiredClueComplete] = useState(false);
   const [day2RequiredClueComplete, setDay2RequiredClueComplete] = useState(false);
+  const [day3FrameSide, setDay3FrameSide] = useState<Day3FrameSide>('front');
+  const [day3RequiredClueComplete, setDay3RequiredClueComplete] = useState(false);
 
   // Handlers
   const openModal = (id: string) => { setInspectClueId(id); setPrevScreen(currentScreen); setCurrentScreen('InspectModal'); };
@@ -50,16 +56,6 @@ export default function App() {
   };
 
   const goHome = () => { setCurrentScreen('Title'); setCurrentDay(0); };
-
-  const resetDay1State = () => {
-    setDay1PhotoFlipped(false);
-    setDay1RequiredClueComplete(false);
-    setClues(prev => prev.map(c => c.id === 'c1' ? { ...c, acquired: false } : c));
-    setCurrentDay(1);
-    setCurrentScreen('Exploration');
-  };
-  // only referenced by the commented-out DeveloperScreenSelector JSX below; keeps noUnusedLocals satisfied without changing behavior
-  void resetDay1State;
 
   const renderScreen = () => {
     switch(currentScreen) {
@@ -74,6 +70,15 @@ export default function App() {
           return (
             <Day2DialogueScreen
               dialogueData={createDay2Dialogue(firstMemoryText)}
+              onNextScreen={setCurrentScreen}
+            />
+          );
+        }
+
+        if (currentDay === 3) {
+          return (
+            <Day3DialogueScreen
+              dialogueData={DAY3_DIALOGUE_LINES}
               onNextScreen={setCurrentScreen}
             />
           );
@@ -97,9 +102,25 @@ export default function App() {
               openNotebook={openNotebook}
               onNextDay={() => {
                 setCurrentDay(3);
-                setCurrentScreen('TemporaryEnding');
+                setCurrentScreen('Dialogue');
               }}
               day2RequiredClueComplete={day2RequiredClueComplete}
+            />
+          );
+        }
+
+        if (currentDay === 3) {
+          return (
+            <Day3ExplorationScreen
+              clues={clues}
+              openModal={openModal}
+              openNotebook={openNotebook}
+              onNextDay={() => {
+                setCurrentDay(4);
+                // TODO: once Day4DialogueScreen exists, route here instead of TemporaryEnding
+                setCurrentScreen('TemporaryEnding');
+              }}
+              day3RequiredClueComplete={day3RequiredClueComplete}
             />
           );
         }
@@ -140,6 +161,30 @@ export default function App() {
           );
         }
 
+        if (currentDay === 3 || inspectClueId === 'c3') {
+          return (
+            <>
+              <Day3ExplorationScreen
+                clues={clues}
+                openModal={() => {}}
+                openNotebook={openNotebook}
+                onNextDay={() => {}}
+                day3RequiredClueComplete={day3RequiredClueComplete}
+              />
+              <Day3InspectModal
+                clueId={inspectClueId || 'c3'}
+                clues={clues}
+                onClose={closeModal}
+                onAcquire={handleAcquireClue}
+                day3FrameSide={day3FrameSide}
+                setDay3FrameSide={setDay3FrameSide}
+                day3RequiredClueComplete={day3RequiredClueComplete}
+                setDay3RequiredClueComplete={setDay3RequiredClueComplete}
+              />
+            </>
+          );
+        }
+
         return (
           <>
             <Day1ExplorationScreen
@@ -172,6 +217,11 @@ export default function App() {
             {currentDay === 2 ? (
               <Day2DialogueScreen
                 dialogueData={createDay2Dialogue(firstMemoryText)}
+                onNextScreen={() => {}}
+              />
+            ) : currentDay === 3 ? (
+              <Day3DialogueScreen
+                dialogueData={DAY3_DIALOGUE_LINES}
                 onNextScreen={() => {}}
               />
             ) : (
@@ -233,13 +283,6 @@ export default function App() {
 
       {/* Current Screen Layer */}
       {renderScreen()}
-
-      {/* Dev Tools Layer */}
-      {/* <DeveloperScreenSelector
-      currentScreen={currentScreen}
-      setScreen={setCurrentScreen}
-      setDay={setCurrentDay}
-      resetDay1State={resetDay1State} /> */}
     </GameViewport>
   );
 }
