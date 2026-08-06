@@ -22,6 +22,15 @@ const activateWithKeyboard = (
   action();
 };
 
+
+const Day2GlowMarker: React.FC<{ x: number; y: number }> = ({ x, y }) => (
+  <g className="day2-hotspot-marker" aria-hidden="true">
+    <circle className="day2-hotspot-halo" cx={x} cy={y} r={24} />
+    <circle className="day2-hotspot-ring" cx={x} cy={y} r={12} />
+    <circle className="day2-hotspot-core" cx={x} cy={y} r={5} />
+  </g>
+);
+
 export const Day2ExplorationScreen: React.FC<{
   clues: Clue[];
   openModal: (clueId: string) => void;
@@ -73,29 +82,68 @@ export const Day2ExplorationScreen: React.FC<{
           outline: none;
         }
 
-        .day2-svg-hotspot .day2-hotspot-shape {
+        .day2-hotspot-shape {
           fill: rgba(255, 255, 255, 0.001);
-          stroke: rgba(255, 255, 255, 0);
-          stroke-width: 2.2;
+          stroke: transparent;
+          pointer-events: all;
+        }
+
+        .day2-hotspot-marker {
+          pointer-events: none;
+        }
+
+        .day2-hotspot-halo {
+          fill: rgba(255, 255, 255, 0.16);
+          filter: blur(7px);
+          opacity: 0.72;
+          transform-box: fill-box;
+          transform-origin: center;
+          animation: day2-hotspot-pulse 1.8s ease-in-out infinite;
+          transition: opacity 220ms ease, transform 220ms ease;
+        }
+
+        .day2-hotspot-ring {
+          fill: rgba(255, 255, 255, 0.025);
+          stroke: rgba(255, 255, 255, 0.66);
+          stroke-width: 1.7;
           vector-effect: non-scaling-stroke;
-          transition:
-            fill 230ms ease,
-            stroke 230ms ease,
-            filter 230ms ease;
+          filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.78));
+          transition: stroke 220ms ease, transform 220ms ease, opacity 220ms ease;
+          transform-box: fill-box;
+          transform-origin: center;
         }
 
-        .day2-svg-hotspot:hover .day2-hotspot-shape,
-        .day2-svg-hotspot:focus-visible .day2-hotspot-shape {
-          fill: rgba(255, 255, 255, 0.035);
-          stroke: rgba(245, 242, 230, 0.84);
+        .day2-hotspot-core {
+          fill: rgba(255, 255, 255, 0.96);
           filter:
-            drop-shadow(0 0 3px rgba(255, 255, 255, 0.92))
-            drop-shadow(0 0 10px rgba(235, 232, 220, 0.62));
+            drop-shadow(0 0 3px rgba(255, 255, 255, 1))
+            drop-shadow(0 0 8px rgba(255, 255, 255, 0.9));
+          transition: transform 220ms ease, fill 220ms ease;
+          transform-box: fill-box;
+          transform-origin: center;
         }
 
-        .day2-svg-hotspot:active .day2-hotspot-shape {
-          fill: rgba(255, 255, 255, 0.08);
-          stroke: rgba(255, 255, 255, 0.96);
+        .day2-svg-hotspot:hover .day2-hotspot-halo,
+        .day2-svg-hotspot:focus-visible .day2-hotspot-halo {
+          opacity: 1;
+          transform: scale(1.18);
+        }
+
+        .day2-svg-hotspot:hover .day2-hotspot-ring,
+        .day2-svg-hotspot:focus-visible .day2-hotspot-ring {
+          stroke: rgba(255, 255, 255, 0.98);
+          transform: scale(1.18);
+        }
+
+        .day2-svg-hotspot:hover .day2-hotspot-core,
+        .day2-svg-hotspot:focus-visible .day2-hotspot-core {
+          fill: #ffffff;
+          transform: scale(1.25);
+        }
+
+        @keyframes day2-hotspot-pulse {
+          0%, 100% { opacity: 0.48; transform: scale(0.92); }
+          50% { opacity: 0.82; transform: scale(1.08); }
         }
 
         @keyframes day2-message-in {
@@ -156,6 +204,7 @@ export const Day2ExplorationScreen: React.FC<{
             className="day2-hotspot-shape"
             points="705,520 840,512 858,590 716,598"
           />
+          <Day2GlowMarker x={782} y={555} />
         </g>
 
         {/* 달력: 날짜와 날씨 확인 */}
@@ -173,6 +222,7 @@ export const Day2ExplorationScreen: React.FC<{
             className="day2-hotspot-shape"
             points="321,260 425,263 433,397 318,395"
           />
+          <Day2GlowMarker x={373} y={329} />
         </g>
 
         {/* 소파: 플래시백 */}
@@ -195,6 +245,7 @@ export const Day2ExplorationScreen: React.FC<{
                C866 584 831 585 795 584
                C800 555 806 520 813 488 Z"
           />
+          <Day2GlowMarker x={860} y={540} />
         </g>
 
         {/* 서랍장: 일반 조사 */}
@@ -214,6 +265,7 @@ export const Day2ExplorationScreen: React.FC<{
             className="day2-hotspot-shape"
             points="294,579 412,585 418,723 291,733"
           />
+          <Day2GlowMarker x={355} y={655} />
         </g>
       </svg>
 

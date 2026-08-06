@@ -16,7 +16,7 @@ export const INITIAL_CLUES: Clue[] = [
   {
     id: 'c3',
     title: '부서진 액자',
-    description: '누군가 고의로 망가뜨린 듯한 흔적이 있다.',
+    description: '액자 뒤에서 소피가 남긴 메모가 발견되었다.',
     acquired: false,
   },
   {

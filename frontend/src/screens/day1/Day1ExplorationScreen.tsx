@@ -34,6 +34,15 @@ const activateWithKeyboard = (
   action();
 };
 
+
+const Day1GlowMarker: React.FC<{ x: number; y: number }> = ({ x, y }) => (
+  <g className="day1-hotspot-marker" aria-hidden="true">
+    <circle className="day1-hotspot-halo" cx={x} cy={y} r={24} />
+    <circle className="day1-hotspot-ring" cx={x} cy={y} r={12} />
+    <circle className="day1-hotspot-core" cx={x} cy={y} r={5} />
+  </g>
+);
+
 export const Day1ExplorationScreen: React.FC<{
   day: number;
   clues: Clue[];
@@ -160,30 +169,68 @@ export const Day1ExplorationScreen: React.FC<{
           outline: none;
         }
 
-        .day1-svg-hotspot .day1-hotspot-shape {
+        .day1-hotspot-shape {
           fill: rgba(255, 255, 255, 0.001);
-          stroke: rgba(255, 255, 255, 0);
-          stroke-width: 2.2;
+          stroke: transparent;
+          pointer-events: all;
+        }
+
+        .day1-hotspot-marker {
+          pointer-events: none;
+        }
+
+        .day1-hotspot-halo {
+          fill: rgba(255, 255, 255, 0.16);
+          filter: blur(7px);
+          opacity: 0.72;
+          transform-box: fill-box;
+          transform-origin: center;
+          animation: day1-hotspot-pulse 1.8s ease-in-out infinite;
+          transition: opacity 220ms ease, transform 220ms ease;
+        }
+
+        .day1-hotspot-ring {
+          fill: rgba(255, 255, 255, 0.025);
+          stroke: rgba(255, 255, 255, 0.66);
+          stroke-width: 1.7;
           vector-effect: non-scaling-stroke;
-          transition:
-            fill 280ms ease,
-            stroke 280ms ease,
-            filter 280ms ease;
+          filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.78));
+          transition: stroke 220ms ease, transform 220ms ease, opacity 220ms ease;
+          transform-box: fill-box;
+          transform-origin: center;
         }
 
-        .day1-svg-hotspot:hover .day1-hotspot-shape,
-        .day1-svg-hotspot:focus-visible .day1-hotspot-shape {
-          fill: rgba(255, 255, 255, 0.035);
-          stroke: rgba(246, 244, 235, 0.88);
+        .day1-hotspot-core {
+          fill: rgba(255, 255, 255, 0.96);
           filter:
-            drop-shadow(0 0 2px rgba(255, 255, 255, 1))
-            drop-shadow(0 0 6px rgba(245, 244, 236, 0.85))
-            drop-shadow(0 0 13px rgba(226, 224, 214, 0.5));
+            drop-shadow(0 0 3px rgba(255, 255, 255, 1))
+            drop-shadow(0 0 8px rgba(255, 255, 255, 0.9));
+          transition: transform 220ms ease, fill 220ms ease;
+          transform-box: fill-box;
+          transform-origin: center;
         }
 
-        .day1-svg-hotspot:active .day1-hotspot-shape {
-          fill: rgba(255, 255, 255, 0.075);
-          stroke: rgba(255, 255, 255, 1);
+        .day1-svg-hotspot:hover .day1-hotspot-halo,
+        .day1-svg-hotspot:focus-visible .day1-hotspot-halo {
+          opacity: 1;
+          transform: scale(1.18);
+        }
+
+        .day1-svg-hotspot:hover .day1-hotspot-ring,
+        .day1-svg-hotspot:focus-visible .day1-hotspot-ring {
+          stroke: rgba(255, 255, 255, 0.98);
+          transform: scale(1.18);
+        }
+
+        .day1-svg-hotspot:hover .day1-hotspot-core,
+        .day1-svg-hotspot:focus-visible .day1-hotspot-core {
+          fill: #ffffff;
+          transform: scale(1.25);
+        }
+
+        @keyframes day1-hotspot-pulse {
+          0%, 100% { opacity: 0.48; transform: scale(0.92); }
+          50% { opacity: 0.82; transform: scale(1.08); }
         }
 
         @keyframes day1-view-enter {
@@ -269,6 +316,7 @@ export const Day1ExplorationScreen: React.FC<{
                   className="day1-hotspot-shape"
                   points="333,264 421,253 445,359 348,374"
                 />
+                <Day1GlowMarker x={420} y={360} />
               </g>
 
               {/* Top drawer: also enters the close-up view. */}
@@ -286,6 +334,7 @@ export const Day1ExplorationScreen: React.FC<{
                   className="day1-hotspot-shape"
                   points="78,388 510,385 510,491 84,499"
                 />
+                <Day1GlowMarker x={390} y={580} />
               </g>
 
               {/* Plant. */}
@@ -318,6 +367,7 @@ export const Day1ExplorationScreen: React.FC<{
                   className="day1-hotspot-shape"
                   d="M528 431 L590 431 L579 490 L539 490 Z"
                 />
+                <Day1GlowMarker x={620} y={430} />
               </g>
 
               {/* Bed silhouette. */}
@@ -347,11 +397,13 @@ export const Day1ExplorationScreen: React.FC<{
                      C749 386 767 375 790 365
                      Z"
                 />
+                <Day1GlowMarker x={1060} y={585} />
               </g>
             </svg>
 
             {/* Directional movement is a separate, small control—not a giant rectangle. */}
-            <button
+            {!day1RequiredClueComplete && (
+              <button
               type="button"
               aria-label="서랍장 앞으로 이동"
               onClick={() => moveToView('dresser')}
@@ -366,7 +418,8 @@ export const Day1ExplorationScreen: React.FC<{
               <span className="mt-[-4px] block font-serif text-sm tracking-[0.3em] drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
                 앞으로
               </span>
-            </button>
+              </button>
+            )}
 
             {plantMessageVisible && (
               <div
@@ -429,8 +482,9 @@ export const Day1ExplorationScreen: React.FC<{
               >
                 <polygon
                   className="day1-hotspot-shape"
-                  points="515,118 1034,112 1094,492 484,504"
+                  points="874,86 1242,82 1287,498 842,510"
                 />
+                <Day1GlowMarker x={1060} y={292} />
               </g>
 
               {/* Drawer front. */}
@@ -448,10 +502,12 @@ export const Day1ExplorationScreen: React.FC<{
                   className="day1-hotspot-shape"
                   points="258,512 1352,502 1320,828 284,833"
                 />
+                <Day1GlowMarker x={800} y={670} />
               </g>
             </svg>
 
-            <button
+            {!day1RequiredClueComplete && (
+              <button
               type="button"
               aria-label="방으로 돌아가기"
               onClick={() => moveToView('room')}
@@ -466,7 +522,8 @@ export const Day1ExplorationScreen: React.FC<{
                 strokeWidth={1.25}
                 className="mx-auto mt-[-4px] transition duration-300 group-hover:translate-y-1 group-hover:drop-shadow-[0_0_8px_rgba(255,255,255,0.9)] group-focus-visible:translate-y-1"
               />
-            </button>
+              </button>
+            )}
 
             {drawerMessageVisible && (
               <div
@@ -512,9 +569,17 @@ export const Day1ExplorationScreen: React.FC<{
         <button
           type="button"
           onClick={onTempNextDay}
-          className="absolute bottom-28 right-1/2 z-40 translate-x-1/2 border border-[#88734e] bg-[#d7c39b] px-10 py-4 font-serif font-bold text-[#2d2419] shadow-[0_0_20px_rgba(245,190,90,0.3)] transition hover:bg-[#e3d1aa] focus:outline-none focus:ring-2 focus:ring-stone-200/70"
+          aria-label="Day 2로 이동"
+          className="group absolute bottom-[3%] left-1/2 z-40 -translate-x-1/2 border-0 bg-transparent px-8 py-2 font-serif text-neutral-200 transition hover:text-white focus:outline-none focus-visible:text-white"
         >
-          Day 2로 이동
+          <ChevronUp
+            size={40}
+            strokeWidth={1.25}
+            className="mx-auto transition duration-300 group-hover:-translate-y-1 group-hover:drop-shadow-[0_0_8px_rgba(255,255,255,0.75)] group-focus-visible:-translate-y-1"
+          />
+          <span className="mt-[-4px] block text-sm tracking-[0.25em] drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
+            Day 2로
+          </span>
         </button>
       )}
 

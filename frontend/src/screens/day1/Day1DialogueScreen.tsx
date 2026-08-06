@@ -6,6 +6,7 @@ import React, {
 } from 'react';
 import {
   BookOpen,
+  Check,
   ChevronRight,
   FastForward,
   Pause,
@@ -18,7 +19,9 @@ import type { ScreenName } from '../../game/screenTypes';
 import {
   DAY1_DIALOGUE_SUBTITLE,
   DAY1_DIALOGUE_OBJECTIVE,
-  DAY1_MEMORY_PROMPT,
+  DAY1_MEMORY_CHOICE_QUESTION,
+  DAY1_MEMORY_CHOICES,
+  DAY1_MEMORY_CONFIRM_LABEL,
   DAY1_MEMORY_RECORDED_TEXT,
   DAY1_MEMORY_NOTE_LABEL,
   DAY1_MEMORY_GLITCH_TEXT,
@@ -85,7 +88,13 @@ export const Day1DialogueScreen: React.FC<{
   const [dialogueIdx, setDialogueIdx] = useState(0);
   const [memoryPhase, setMemoryPhase] =
     useState<MemoryPhase>('dialogue');
-  const [memoryDraft, setMemoryDraft] = useState('');
+  const [selectedChoiceId, setSelectedChoiceId] = useState<
+    (typeof DAY1_MEMORY_CHOICES)[number]['id'] | null
+  >(
+    () =>
+      DAY1_MEMORY_CHOICES.find((choice) => choice.label === firstMemoryText)
+        ?.id ?? null,
+  );
   const [backgroundFailed, setBackgroundFailed] = useState(false);
   const [sophiePortraitFailed, setSophiePortraitFailed] = useState(false);
   const [noahPortraitFailed, setNoahPortraitFailed] = useState(false);
@@ -124,15 +133,18 @@ export const Day1DialogueScreen: React.FC<{
     onNextScreen,
   ]);
 
-  const handleMemorySubmit = () => {
+  const handleConfirmChoice = () => {
     if (memorySubmittedRef.current) return;
+    if (!selectedChoiceId) return;
 
-    const trimmed = memoryDraft.trim();
-    if (trimmed === '') return;
+    const choice = DAY1_MEMORY_CHOICES.find(
+      (item) => item.id === selectedChoiceId,
+    );
+    if (!choice) return;
 
     memorySubmittedRef.current = true;
     setAutoEnabled(false);
-    setFirstMemoryText(trimmed);
+    setFirstMemoryText(choice.label);
     setMemoryPhase('recorded');
   };
 
@@ -362,6 +374,37 @@ export const Day1DialogueScreen: React.FC<{
             0 2px 7px rgba(0,0,0,.28);
           clip-path: polygon(4% 2%, 96% 0, 100% 86%, 94% 100%, 3% 96%, 0 12%);
         }
+
+        .day1-memory-choice-card {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          padding: 8px 14px;
+          border: 1px solid #6a5945;
+          background: #b9ab8c;
+          color: #35291e;
+          font-family: serif;
+          font-size: clamp(12px, 1vw, 14px);
+          text-align: left;
+          cursor: pointer;
+          transition: filter 150ms ease, background-color 150ms ease, border-color 150ms ease;
+        }
+
+        .day1-memory-choice-card:hover {
+          filter: brightness(1.08);
+        }
+
+        .day1-memory-choice-card:focus-visible {
+          outline: none;
+          box-shadow: 0 0 0 2px #8d7653;
+        }
+
+        .day1-memory-choice-card.is-selected {
+          background: #eee3cc;
+          border: 2px solid #4a3524;
+          font-weight: 700;
+        }
       `}</style>
 
       {!backgroundFailed && (
@@ -471,35 +514,51 @@ export const Day1DialogueScreen: React.FC<{
             </div>
           ) : memoryPhase === 'input' ? (
             <div
-              className="flex flex-col gap-3 animate-fade-in"
+              className="flex flex-col gap-2 animate-fade-in"
               onClick={(event) => event.stopPropagation()}
             >
-              <p className="font-serif text-base font-bold text-[#35291e]">
-                {DAY1_MEMORY_PROMPT}
+              <p className="font-serif text-[clamp(13px,1.1vw,16px)] font-bold text-[#35291e]">
+                {DAY1_MEMORY_CHOICE_QUESTION}
               </p>
-              <textarea
-                value={memoryDraft}
-                onChange={(event) =>
-                  setMemoryDraft(event.target.value)
-                }
-                className="w-full resize-none border border-[#77664f] bg-[#eee3cc]/75 px-4 py-3 font-serif text-lg text-[#2d241b] shadow-inner outline-none transition focus:border-[#4f402e] focus:ring-2 focus:ring-[#8d7653]/30"
-                placeholder="기억나는 것을 적어보세요..."
-                rows={2}
-                autoFocus
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' && !event.shiftKey) {
-                    event.preventDefault();
-                    handleMemorySubmit();
-                  }
-                }}
-              />
+
+              <div
+                role="radiogroup"
+                aria-label={DAY1_MEMORY_CHOICE_QUESTION}
+                className="flex flex-col gap-1.5"
+              >
+                {DAY1_MEMORY_CHOICES.map((choice) => {
+                  const isSelected = selectedChoiceId === choice.id;
+                  return (
+                    <button
+                      key={choice.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      onClick={() => setSelectedChoiceId(choice.id)}
+                      className={`day1-memory-choice-card ${
+                        isSelected ? 'is-selected' : ''
+                      }`}
+                    >
+                      <span>{choice.label}</span>
+                      {isSelected && (
+                        <Check
+                          size={16}
+                          className="shrink-0 text-[#4a3524]"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
               <button
                 type="button"
-                onClick={handleMemorySubmit}
-                disabled={!memoryDraft.trim()}
-                className="self-end border border-[#3d3227] bg-[#3a3025] px-7 py-2 font-serif font-bold text-[#eee0c7] shadow transition hover:bg-[#4a3c2e] focus:outline-none focus:ring-2 focus:ring-[#8d7653] disabled:cursor-not-allowed disabled:opacity-45"
+                onClick={handleConfirmChoice}
+                disabled={!selectedChoiceId}
+                className="self-end border border-[#3d3227] bg-[#3a3025] px-6 py-1.5 font-serif text-sm font-bold text-[#eee0c7] shadow transition hover:bg-[#4a3c2e] focus:outline-none focus:ring-2 focus:ring-[#8d7653] disabled:cursor-not-allowed disabled:opacity-45"
               >
-                기억하기
+                {DAY1_MEMORY_CONFIRM_LABEL}
               </button>
             </div>
           ) : (

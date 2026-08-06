@@ -12,7 +12,25 @@ export const DAY1_DIALOGUE_SUBTITLE = "귀환";
 
 export const DAY1_DIALOGUE_OBJECTIVE = "소피와 대화하고 기억을 떠올리기";
 
-export const DAY1_MEMORY_PROMPT = "처음 만난 날을 떠올려 보세요.";
+export const DAY1_MEMORY_CHOICE_QUESTION =
+  "소피와 처음 오래 이야기했던 날을 어떻게 기억하고 있나요?";
+
+export const DAY1_MEMORY_CHOICES = [
+  {
+    id: 'warm-sunlight',
+    label: '햇빛이 유난히 따뜻했던 오후',
+  },
+  {
+    id: 'clear-breeze',
+    label: '맑은 하늘 아래 바람이 불던 날',
+  },
+  {
+    id: 'long-sunset',
+    label: '창가에 노을이 오래 머물던 저녁',
+  },
+] as const;
+
+export const DAY1_MEMORY_CONFIRM_LABEL = "이 기억을 선택한다";
 
 export const DAY1_MEMORY_RECORDED_TEXT = "기억 단편이 기록되었습니다.";
 

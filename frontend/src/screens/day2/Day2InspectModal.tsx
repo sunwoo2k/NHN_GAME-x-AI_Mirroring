@@ -127,7 +127,7 @@ export const Day2InspectModal: React.FC<{
       `}</style>
 
       <section
-        className="day2-inspect-paper relative flex h-[min(44rem,92vh)] w-full max-w-4xl flex-col overflow-hidden"
+        className="day2-inspect-paper relative flex max-h-[94vh] w-full max-w-4xl flex-col overflow-y-auto overflow-x-hidden custom-scrollbar"
         onClick={(event) => event.stopPropagation()}
         aria-label="Day 2 기록 조사"
       >
@@ -151,16 +151,16 @@ export const Day2InspectModal: React.FC<{
 
         <div className="mx-7 border-t border-[#806e55]/45" />
 
-        <div className="flex flex-1 flex-col items-center justify-center px-8 py-5">
+        <div className="flex min-h-0 flex-col items-center justify-start px-8 pb-8 pt-5">
           {isVoiceRecord ? (
             <>
-              <div className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden border border-[#6e5e49] bg-[#3a322a] p-4 shadow-inner">
+              <div className="relative flex w-full min-h-[18rem] items-center justify-center overflow-hidden border border-[#6e5e49] bg-[#3a322a] p-4 shadow-inner">
                 {view === 'phone' ? (
                   !phoneImageFailed ? (
                     <img
                       src={DAY2_PHONE_CLOSEUP}
                       alt="소피의 휴대전화"
-                      className="max-h-[46vh] w-full object-contain sepia saturate-50 contrast-95"
+                      className="max-h-[38vh] w-full object-contain sepia saturate-50 contrast-95"
                       onError={() => setPhoneImageFailed(true)}
                     />
                   ) : (
@@ -170,7 +170,7 @@ export const Day2InspectModal: React.FC<{
                   <img
                     src={DAY2_VOICE_RECORDING_PAPER}
                     alt="소피의 음성 기록 전사본"
-                    className="max-h-[46vh] w-full object-contain sepia saturate-50 contrast-95"
+                    className="max-h-[38vh] w-full object-contain sepia saturate-50 contrast-95"
                     onError={() => setPaperImageFailed(true)}
                   />
                 ) : (
@@ -227,7 +227,7 @@ export const Day2InspectModal: React.FC<{
                 type="button"
                 onClick={handlePlay}
                 disabled={isPlaying}
-                className="mt-4 flex items-center gap-2 border border-[#4b3e30] bg-[#3a3025] px-8 py-3 font-serif font-bold tracking-wide text-[#eee0c7] shadow transition hover:bg-[#4a3c2e] focus:outline-none focus:ring-2 focus:ring-[#8d7653] disabled:cursor-wait disabled:opacity-70"
+                className="mb-2 mt-4 flex shrink-0 items-center gap-2 border border-[#4b3e30] bg-[#3a3025] px-8 py-3 font-serif font-bold tracking-wide text-[#eee0c7] shadow transition hover:bg-[#4a3c2e] focus:outline-none focus:ring-2 focus:ring-[#8d7653] disabled:cursor-wait disabled:opacity-70"
               >
                 {isPlaying ? <Pause size={18} /> : <Play size={18} />}
                 {isPlaying ? '재생 중' : '음성 기록 재생'}

@@ -5,19 +5,14 @@ export const DAY2_DIALOGUE_OBJECTIVE = '소피와 대화한 뒤 거실을 살펴
 
 const DEFAULT_MEMORY_FRAGMENT = '우리의 첫 만남에 관한 흐릿한 장면';
 
-const summarizeMemory = (memoryText: string) => {
-  const normalized = memoryText.replace(/\s+/g, ' ').trim();
-
-  if (!normalized) return DEFAULT_MEMORY_FRAGMENT;
-  if (normalized.length <= 42) return normalized;
-
-  return `${normalized.slice(0, 42).trim()}…`;
-};
+// firstMemoryText is now always one of DAY1_MEMORY_CHOICES' short labels (or
+// empty before Day 1 is played), so no length-based truncation is needed.
+const resolveMemoryFragment = (memoryText: string) => memoryText.trim() || DEFAULT_MEMORY_FRAGMENT;
 
 export const createDay2Dialogue = (
   firstMemoryText: string,
 ): DialogueLine[] => {
-  const memoryFragment = summarizeMemory(firstMemoryText);
+  const memoryFragment = resolveMemoryFragment(firstMemoryText);
 
   return [
     {
