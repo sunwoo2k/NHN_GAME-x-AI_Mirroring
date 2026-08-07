@@ -186,7 +186,7 @@ export const Day1DialogueScreen: React.FC<{
     if (memoryPhase !== 'glitch') return;
 
     const timer = window.setTimeout(() => {
-      onNextScreen('Exploration');
+      onNextScreen('Chat');
     }, MEMORY_GLITCH_DURATION_MS);
 
     return () => window.clearTimeout(timer);

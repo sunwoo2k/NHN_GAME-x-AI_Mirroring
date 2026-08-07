@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ScreenName } from './game/screenTypes';
-import { MOCK_DIALOGUE_DAY1 } from './data/day1';
+import { DAY1_MEMORY_CHOICES, MOCK_DIALOGUE_DAY1 } from './data/day1';
 import { createDay2Dialogue } from './data/day2';
 import { DAY3_DIALOGUE_LINES } from './data/day3';
 import { INITIAL_CLUES } from './data/clues';
@@ -25,7 +25,7 @@ import { MemoryNotebookScreen } from './screens/shared/MemoryNotebookScreen';
 import { FlashbackScreen } from './screens/shared/FlashbackScreen';
 import { GlitchScreen } from './screens/shared/GlitchScreen';
 import { TemporaryEndingScreen } from './screens/ending/TemporaryEndingScreen';
-import { MOCK_MESSAGES } from './data/chat';
+import { createDay1ChatInitialMessages } from './data/ai/day1';
 
 /* ==========================================
    App State and Routing
@@ -44,6 +44,10 @@ export default function App() {
   const [day2RequiredClueComplete, setDay2RequiredClueComplete] = useState(false);
   const [day3FrameSide, setDay3FrameSide] = useState<Day3FrameSide>('front');
   const [day3RequiredClueComplete, setDay3RequiredClueComplete] = useState(false);
+
+  const selectedDay1Memory = DAY1_MEMORY_CHOICES.find(
+    (choice) => choice.label === firstMemoryText,
+  );
 
   // Handlers
   const openModal = (id: string) => { setInspectClueId(id); setPrevScreen(currentScreen); setCurrentScreen('InspectModal'); };
@@ -208,7 +212,16 @@ export default function App() {
           </>
         );
       case 'Chat':
-        return <ChatScreen initialMessages={MOCK_MESSAGES} />;
+        return (
+          <ChatScreen
+            day={1}
+            initialMessages={createDay1ChatInitialMessages(firstMemoryText)}
+            selectedMemoryId={selectedDay1Memory?.id ?? null}
+            clueIds={clues.filter((clue) => clue.acquired).map((clue) => clue.id)}
+            suspicionLevel={0}
+            onBack={() => setCurrentScreen('Exploration')}
+          />
+        );
       case 'VideoCall':
         return <VideoCallScreen />;
       case 'MemoryNotebook':
