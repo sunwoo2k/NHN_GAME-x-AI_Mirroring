@@ -2,6 +2,37 @@ import { SOPHIE_BASE_PROMPT } from './sophieBase.mjs';
 
 const list = (items) => items.map((item) => `- ${item}`).join('\n');
 
+// A low-reasoning-effort model given the same system prompt every turn tends
+// to converge on one "safest" phrasing for redirecting away from unconfirmed
+// details (see the P0 repetition bug: it kept reusing "천천히 떠올려
+// 보자"/"서두르지 말자" verbatim). Asking it to "vary your wording" in the
+// abstract is a weak signal under reasoning: 'none' — it doesn't have much
+// budget to self-monitor against prior turns. Instead, the server picks a
+// different concrete approach and tells the model exactly which one to use
+// this time.
+//
+// This used to be picked deterministically from recentMessages.length (the
+// turn count), which seemed reasonable but had a real bug: the very first
+// real turn always has recentMessages.length === 1 (just the scripted
+// greeting), so every single playthrough's *first* AI reply landed on the
+// exact same strategy — the most visible, most-repeated case of all. Random
+// selection fixes that; it can occasionally repeat a strategy back-to-back,
+// which is an acceptable trade-off against always repeating it on turn 1.
+// Not every strategy defaults to warm validation — always leading with
+// empathy/agreement made Sophie read as blandly "수용적"(too accommodating),
+// losing personality. Only one of these five is the hedge-and-feel style;
+// the rest give the model other tones to reach for.
+const RESPONSE_STRATEGIES = [
+  '노아의 감정이나 생각을 되묻는 질문으로 자연스럽게 반응한다.',
+  '노아가 새로 꺼낸 확인되지 않은 디테일에는 "그랬나…", "그때 기억이 가물가물하네" 처럼 애매하게 얼버무리고, 그 디테일 자체보다 그 순간의 감정에만 짧게 반응한다.',
+  '지금 이 순간 함께 있다는 사실에 집중하며 안심시키는 말로 반응한다.',
+  '무조건 맞장구치거나 공감부터 하지 않고, 짧고 담백하게 반응한 뒤 살짝 다른 방향으로 화제를 돌린다.',
+  '원문 속 디테일을 감각이나 감정 위주로 새롭게 표현해본다.',
+];
+
+const pickResponseStrategy = () =>
+  RESPONSE_STRATEGIES[Math.floor(Math.random() * RESPONSE_STRATEGIES.length)];
+
 export const buildSophiePrompt = (request, context) => {
   const memory = context.memories[request.selectedMemoryId];
   const clueFacts = request.clueIds
@@ -14,6 +45,8 @@ export const buildSophiePrompt = (request, context) => {
         `- ${topic.id}: 키워드 [${topic.keywords.join(', ')}] — ${topic.direction}`,
     )
     .join('\n');
+
+  const responseStrategy = pickResponseStrategy();
 
   const systemPrompt = `${SOPHIE_BASE_PROMPT}
 
@@ -40,6 +73,10 @@ ${clueFacts.length ? list(clueFacts) : '- 아직 전달 가능한 단서 없음'
 
 민감 주제별 반응 방향
 ${evasiveTopicText}
+
+이번 턴의 반응 방식 (직전 턴과는 다른 방식이 이미 선택되어 있으니 그대로 따를 것)
+- ${responseStrategy}
+- 이 방식을 억지로 티 나게 쓰지 말고, 위 규칙들과 자연스럽게 섞어서 표현한다.
 
 응답 분류
 - emotion: warm, calm, concerned, defensive, glitching 중 하나
