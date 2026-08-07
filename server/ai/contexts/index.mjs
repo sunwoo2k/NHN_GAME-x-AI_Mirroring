@@ -32,3 +32,10 @@ export const getDayContext = (day) => {
 
   return context;
 };
+
+// Used by /api/ai/health so the reported list can never drift from what
+// getDayContext() actually allows.
+export const listEnabledDays = () =>
+  [...DAY_CONTEXTS.values()]
+    .filter((context) => context.enabled)
+    .map((context) => context.day);

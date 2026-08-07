@@ -12,7 +12,8 @@ import { useSophieChat } from '../../hooks/useSophieChat';
 
 interface ChatScreenProps {
   day: GameDay;
-  initialMessages: ChatMessage[];
+  messages: ChatMessage[];
+  onMessagesChange: (updater: (previous: ChatMessage[]) => ChatMessage[]) => void;
   selectedMemoryId: string | null;
   clueIds: string[];
   suspicionLevel: number;
@@ -21,18 +22,17 @@ interface ChatScreenProps {
 
 export const ChatScreen: React.FC<ChatScreenProps> = ({
   day,
-  initialMessages,
+  messages,
+  onMessagesChange,
   selectedMemoryId,
   clueIds,
   suspicionLevel,
   onBack,
 }) => {
   const {
-    messages,
     input,
     setInput,
     isLoading,
-    error,
     lastResponse,
     sendMessage,
   } = useSophieChat({
@@ -40,7 +40,8 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
     selectedMemoryId,
     clueIds,
     suspicionLevel,
-    initialMessages,
+    messages,
+    onMessagesChange,
   });
   const scrollAnchorRef = useRef<HTMLDivElement | null>(null);
   const canSend = Boolean(input.trim()) && !isLoading && Boolean(selectedMemoryId);
@@ -103,9 +104,12 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
         <div ref={scrollAnchorRef} />
       </div>
 
-      {error && (
-        <p className="bg-amber-50 px-4 py-2 text-center text-xs text-amber-800">
-          {error}
+      {import.meta.env.DEV && lastResponse && (
+        <p
+          aria-hidden="true"
+          className="bg-neutral-100 px-4 py-1 text-center text-[10px] tracking-wide text-neutral-400"
+        >
+          debug: source={lastResponse.source}
         </p>
       )}
 

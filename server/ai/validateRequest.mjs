@@ -1,4 +1,5 @@
 import { getDayContext } from './contexts/index.mjs';
+import { getDistortionContext } from './contexts/distortionContexts.mjs';
 
 const MAX_MESSAGE_LENGTH = 500;
 const MAX_RECENT_MESSAGES = 8;
@@ -125,6 +126,69 @@ export const validateChatRequest = (body) => {
     clueIds,
     suspicionLevel: body.suspicionLevel,
     recentMessages,
+    context,
+  };
+};
+
+// POST /api/ai/memory-distortion (§8.2). A stricter, smaller sibling of
+// validateChatRequest — no free player text, only a server-verified
+// memory/target pair.
+export const validateDistortionRequest = (body) => {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new RequestValidationError('요청 본문은 JSON 객체여야 합니다.');
+  }
+
+  if (body.interaction !== 'memory-distortion') {
+    throw new RequestValidationError(
+      '이 엔드포인트는 interaction이 memory-distortion이어야 합니다.',
+      'UNSUPPORTED_INTERACTION',
+    );
+  }
+
+  if (!Number.isInteger(body.day) || body.day < 1 || body.day > 5) {
+    throw new RequestValidationError('day는 1부터 5 사이의 정수여야 합니다.');
+  }
+
+  const context = getDistortionContext(body.day);
+
+  if (
+    typeof body.memoryId !== 'string' ||
+    !context.memories[body.memoryId]
+  ) {
+    throw new RequestValidationError(
+      '현재 Day의 유효한 기억 ID가 필요합니다.',
+      'INVALID_MEMORY_ID',
+    );
+  }
+
+  const memory = context.memories[body.memoryId];
+
+  if (
+    typeof body.distortionTargetId !== 'string' ||
+    !memory.allowedDistortionTargetIds.includes(body.distortionTargetId)
+  ) {
+    throw new RequestValidationError(
+      '이 기억에 허용되지 않은 왜곡 대상입니다.',
+      'INVALID_DISTORTION_TARGET',
+    );
+  }
+
+  if (
+    !Number.isInteger(body.suspicionLevel) ||
+    body.suspicionLevel < 0 ||
+    body.suspicionLevel > 5
+  ) {
+    throw new RequestValidationError(
+      'suspicionLevel은 0부터 5 사이의 정수여야 합니다.',
+    );
+  }
+
+  return {
+    interaction: 'memory-distortion',
+    day: body.day,
+    memoryId: body.memoryId,
+    distortionTargetId: body.distortionTargetId,
+    suspicionLevel: body.suspicionLevel,
     context,
   };
 };

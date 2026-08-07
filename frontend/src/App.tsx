@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { ScreenName } from './game/screenTypes';
+import type { ChatMessage } from './game/types';
 import { DAY1_MEMORY_CHOICES, MOCK_DIALOGUE_DAY1 } from './data/day1';
 import { createDay2Dialogue } from './data/day2';
 import { DAY3_DIALOGUE_LINES } from './data/day3';
@@ -38,16 +39,27 @@ export default function App() {
   const [prevScreen, setPrevScreen] = useState<ScreenName | null>(null);
 
   // Game States
-  const [firstMemoryText, setFirstMemoryText] = useState("");
+  // The selected memory's ID is the source of truth (matches the AI game
+  // state shape in the spec: selectedMemoryIds keyed by day). Display text
+  // for scripted dialogue (Day2/Day3) is derived from the ID below instead
+  // of being stored redundantly, so nothing ever needs to reverse-match a
+  // label back to an ID.
+  const [selectedDay1MemoryId, setSelectedDay1MemoryId] = useState<string | null>(null);
   const [day1PhotoFlipped, setDay1PhotoFlipped] = useState(false);
   const [day1RequiredClueComplete, setDay1RequiredClueComplete] = useState(false);
   const [day2RequiredClueComplete, setDay2RequiredClueComplete] = useState(false);
   const [day3FrameSide, setDay3FrameSide] = useState<Day3FrameSide>('front');
   const [day3RequiredClueComplete, setDay3RequiredClueComplete] = useState(false);
+  // Day-scoped AI chat history, owned here (not by ChatScreen) so leaving
+  // and re-entering the chat during the same day keeps prior messages.
+  const [chatHistoryByDay, setChatHistoryByDay] = useState<
+    Partial<Record<number, ChatMessage[]>>
+  >({});
 
   const selectedDay1Memory = DAY1_MEMORY_CHOICES.find(
-    (choice) => choice.label === firstMemoryText,
+    (choice) => choice.id === selectedDay1MemoryId,
   );
+  const firstMemoryText = selectedDay1Memory?.label ?? '';
 
   // Handlers
   const openModal = (id: string) => { setInspectClueId(id); setPrevScreen(currentScreen); setCurrentScreen('InspectModal'); };
@@ -93,8 +105,8 @@ export default function App() {
             day={1}
             dialogueData={MOCK_DIALOGUE_DAY1}
             onNextScreen={setCurrentScreen}
-            firstMemoryText={firstMemoryText}
-            setFirstMemoryText={setFirstMemoryText}
+            selectedMemoryId={selectedDay1MemoryId}
+            onSelectMemory={setSelectedDay1MemoryId}
           />
         );
       case 'Exploration':
@@ -211,17 +223,27 @@ export default function App() {
             />
           </>
         );
-      case 'Chat':
+      case 'Chat': {
+        const chatDay = 1;
+        const dayMessages =
+          chatHistoryByDay[chatDay] ?? createDay1ChatInitialMessages(firstMemoryText);
         return (
           <ChatScreen
-            day={1}
-            initialMessages={createDay1ChatInitialMessages(firstMemoryText)}
-            selectedMemoryId={selectedDay1Memory?.id ?? null}
+            day={chatDay}
+            messages={dayMessages}
+            onMessagesChange={(updater) =>
+              setChatHistoryByDay((previous) => ({
+                ...previous,
+                [chatDay]: updater(previous[chatDay] ?? dayMessages),
+              }))
+            }
+            selectedMemoryId={selectedDay1MemoryId}
             clueIds={clues.filter((clue) => clue.acquired).map((clue) => clue.id)}
             suspicionLevel={0}
             onBack={() => setCurrentScreen('Exploration')}
           />
         );
+      }
       case 'VideoCall':
         return <VideoCallScreen />;
       case 'MemoryNotebook':
@@ -242,8 +264,8 @@ export default function App() {
                 day={1}
                 dialogueData={MOCK_DIALOGUE_DAY1}
                 onNextScreen={() => {}}
-                firstMemoryText={firstMemoryText}
-                setFirstMemoryText={setFirstMemoryText}
+                selectedMemoryId={selectedDay1MemoryId}
+                onSelectMemory={setSelectedDay1MemoryId}
               />
             )}
             <MemoryNotebookScreen clues={clues} onClose={closeNotebook} />

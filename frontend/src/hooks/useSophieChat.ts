@@ -24,7 +24,11 @@ interface UseSophieChatOptions {
   selectedMemoryId: string | null;
   clueIds: string[];
   suspicionLevel: number;
-  initialMessages: ChatMessage[];
+  // Chat history is owned by the caller (App-level game state keyed by
+  // day), not by this hook, so leaving and re-entering the chat screen for
+  // the same day keeps the conversation instead of resetting it.
+  messages: ChatMessage[];
+  onMessagesChange: (updater: (previous: ChatMessage[]) => ChatMessage[]) => void;
 }
 
 export const useSophieChat = ({
@@ -32,9 +36,9 @@ export const useSophieChat = ({
   selectedMemoryId,
   clueIds,
   suspicionLevel,
-  initialMessages,
+  messages,
+  onMessagesChange,
 }: UseSophieChatOptions) => {
-  const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +46,7 @@ export const useSophieChat = ({
     useState<SophieChatResponse | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const nextIdRef = useRef(
-    Math.max(0, ...initialMessages.map((message) => message.id)) + 1,
+    Math.max(0, ...messages.map((message) => message.id)) + 1,
   );
 
   useEffect(
@@ -70,7 +74,7 @@ export const useSophieChat = ({
       time: currentTime(),
     };
 
-    setMessages((previous) => [...previous, playerChatMessage]);
+    onMessagesChange((previous) => [...previous, playerChatMessage]);
     setInput('');
     setIsLoading(true);
     setError(null);
@@ -102,7 +106,7 @@ export const useSophieChat = ({
       );
 
       setLastResponse(response);
-      setMessages((previous) => [
+      onMessagesChange((previous) => [
         ...previous,
         {
           id: nextId(),
@@ -114,14 +118,22 @@ export const useSophieChat = ({
       ]);
     } catch (caughtError) {
       const fallback = createLocalFallbackReply();
-      const message =
-        caughtError instanceof DOMException && caughtError.name === 'AbortError'
-          ? '응답 시간이 초과되어 고정 대사로 전환했습니다.'
-          : 'AI 연결에 실패해 고정 대사로 전환했습니다.';
 
-      setError(message);
+      // Player-facing UI must never show this — it would break immersion by
+      // reading as a developer/system message. Keep the real reason in the
+      // browser console only; ChatScreen shows the fallback line as an
+      // ordinary Sophie message instead.
+      const devDiagnostic =
+        caughtError instanceof DOMException && caughtError.name === 'AbortError'
+          ? 'local timeout before the server responded'
+          : caughtError instanceof Error
+            ? caughtError.message
+            : String(caughtError);
+      console.error('[AI] local fallback used:', devDiagnostic);
+
+      setError(devDiagnostic);
       setLastResponse(fallback);
-      setMessages((previous) => [
+      onMessagesChange((previous) => [
         ...previous,
         {
           id: nextId(),
@@ -139,7 +151,6 @@ export const useSophieChat = ({
   };
 
   return {
-    messages,
     input,
     setInput,
     isLoading,

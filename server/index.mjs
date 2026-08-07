@@ -1,7 +1,12 @@
 import './env.mjs';
 import { createServer } from 'node:http';
 import { createSophieChatReply } from './ai/chatService.mjs';
-import { DayContextError } from './ai/contexts/index.mjs';
+import { createMemoryDistortionReply } from './ai/distortionService.mjs';
+import { DayContextError, listEnabledDays } from './ai/contexts/index.mjs';
+import {
+  DistortionContextError,
+  listEnabledDistortionDays,
+} from './ai/contexts/distortionContexts.mjs';
 import { RequestValidationError } from './ai/validateRequest.mjs';
 
 const port = Number(process.env.AI_SERVER_PORT || 8787);
@@ -102,12 +107,18 @@ const server = createServer(async (request, response) => {
       ok: true,
       providerConfigured: Boolean(process.env.OPENAI_API_KEY),
       model: process.env.OPENAI_MODEL || 'gpt-5.6',
-      implementedDays: [1],
+      implementedDays: listEnabledDays(),
+      memoryDistortionDays: listEnabledDistortionDays(),
     });
     return;
   }
 
   if (request.method === 'POST' && request.url === '/api/ai/chat') {
+    // Captured as early as possible so elapsedMs in the log line reflects
+    // real end-to-end latency, not just the AI pipeline's internal work.
+    const receivedAt = performance.now();
+    const requestId = crypto.randomUUID();
+
     if (isRateLimited(request)) {
       sendJson(response, 429, {
         error: '요청이 너무 많습니다. 잠시 뒤 다시 시도해 주세요.',
@@ -118,12 +129,49 @@ const server = createServer(async (request, response) => {
 
     try {
       const body = await parseJsonBody(request);
-      const reply = await createSophieChatReply(body);
+      const reply = await createSophieChatReply(body, { requestId, receivedAt });
       sendJson(response, 200, reply);
     } catch (error) {
       if (
         error instanceof RequestValidationError ||
         error instanceof DayContextError
+      ) {
+        sendJson(response, 400, {
+          error: error.message,
+          code: error.code,
+        });
+        return;
+      }
+
+      console.error('[AI server] unexpected request failure');
+      sendJson(response, 500, {
+        error: 'AI 서버 내부 오류가 발생했습니다.',
+        code: 'INTERNAL_ERROR',
+      });
+    }
+    return;
+  }
+
+  if (request.method === 'POST' && request.url === '/api/ai/memory-distortion') {
+    const receivedAt = performance.now();
+    const requestId = crypto.randomUUID();
+
+    if (isRateLimited(request)) {
+      sendJson(response, 429, {
+        error: '요청이 너무 많습니다. 잠시 뒤 다시 시도해 주세요.',
+        code: 'RATE_LIMITED',
+      });
+      return;
+    }
+
+    try {
+      const body = await parseJsonBody(request);
+      const reply = await createMemoryDistortionReply(body, { requestId, receivedAt });
+      sendJson(response, 200, reply);
+    } catch (error) {
+      if (
+        error instanceof RequestValidationError ||
+        error instanceof DistortionContextError
       ) {
         sendJson(response, 400, {
           error: error.message,

@@ -1,3 +1,9 @@
+// `fallbackDistortion` (singular) is the pre-existing fallback used by the
+// free-chat interaction when the player happens to mention their selected
+// memory (see fallback.mjs). `allowedDistortionTargetIds` /
+// `fallbackDistortions` (plural, keyed by target ID) are the §7.3 shape used
+// by the dedicated POST /api/ai/memory-distortion interaction (Day 3). Both
+// point at the same authored copy so there is only one place to edit it.
 export const DAY1_MEMORY_CHOICES = {
   'warm-sunlight': {
     id: 'warm-sunlight',
@@ -7,6 +13,11 @@ export const DAY1_MEMORY_CHOICES = {
       '날씨의 온기와 안정감을 강조할 수 있다. 새로운 사건, 장소, 인물, 날짜는 추가하지 않는다.',
     fallbackDistortion:
       '햇빛이 유난히 따뜻했던 오후였지. 그 온기 덕분에 마음도 조금 편안해졌던 것 같아.',
+    allowedDistortionTargetIds: ['emphasize-comfort'],
+    fallbackDistortions: {
+      'emphasize-comfort':
+        '햇빛이 유난히 따뜻했던 오후였지. 그 온기 덕분에 마음도 조금 편안해졌던 것 같아.',
+    },
   },
   'clear-breeze': {
     id: 'clear-breeze',
@@ -16,6 +27,11 @@ export const DAY1_MEMORY_CHOICES = {
       '맑은 날씨와 바람이 주는 편안함을 강조할 수 있다. 새로운 사건, 장소, 인물, 날짜는 추가하지 않는다.',
     fallbackDistortion:
       '맑은 하늘 아래 바람이 불던 날이었지. 그 바람이 우리 마음까지 가볍게 해준 것 같아.',
+    allowedDistortionTargetIds: ['emphasize-comfort'],
+    fallbackDistortions: {
+      'emphasize-comfort':
+        '맑은 하늘 아래 바람이 불던 날이었지. 그 바람이 우리 마음까지 가볍게 해준 것 같아.',
+    },
   },
   'long-sunset': {
     id: 'long-sunset',
@@ -25,6 +41,11 @@ export const DAY1_MEMORY_CHOICES = {
       '노을과 저녁의 잔잔한 분위기를 강조할 수 있다. 새로운 사건, 장소, 인물, 날짜는 추가하지 않는다.',
     fallbackDistortion:
       '창가에 노을이 오래 머물던 저녁이었지. 그때만큼은 시간이 천천히 흐르는 것 같았어.',
+    allowedDistortionTargetIds: ['emphasize-comfort'],
+    fallbackDistortions: {
+      'emphasize-comfort':
+        '창가에 노을이 오래 머물던 저녁이었지. 그때만큼은 시간이 천천히 흐르는 것 같았어.',
+    },
   },
 };
 
