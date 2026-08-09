@@ -282,6 +282,7 @@ export const Day1DialogueScreen: React.FC<{
 
         .day1-speaker-tag {
           position: absolute;
+          z-index: 2;
           left: 22px;
           top: -17px;
           min-width: 155px;
@@ -477,13 +478,13 @@ export const Day1DialogueScreen: React.FC<{
         className="absolute inset-x-[1.5%] bottom-[1.5%] z-30"
         onClick={memoryPhase === 'dialogue' ? handleAdvance : undefined}
       >
-        <div className="day1-paper-panel min-h-[142px] px-9 pb-7 pt-9 md:px-12">
-          {memoryPhase === 'dialogue' && (
-            <div className="day1-speaker-tag">
-              {currentLine.speaker || '기록'}
-            </div>
-          )}
+        {memoryPhase === 'dialogue' && (
+          <div className="day1-speaker-tag">
+            {currentLine.speaker || '기록'}
+          </div>
+        )}
 
+        <div className="day1-paper-panel min-h-[142px] px-9 pb-7 pt-9 md:px-12">
           {memoryPhase === 'glitch' ? (
             <div className="relative overflow-hidden py-3 text-center">
               <p

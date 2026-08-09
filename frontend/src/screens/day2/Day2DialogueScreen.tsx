@@ -152,6 +152,7 @@ export const Day2DialogueScreen: React.FC<{
 
         .day2-speaker-tag {
           position: absolute;
+          z-index: 2;
           left: 22px;
           top: -17px;
           min-width: 155px;
@@ -288,11 +289,11 @@ export const Day2DialogueScreen: React.FC<{
         className="absolute inset-x-[1.5%] bottom-[1.5%] z-30"
         onClick={handleAdvance}
       >
-        <div className="day2-paper-panel min-h-[142px] px-9 pb-7 pt-9 md:px-12">
-          <div className="day2-speaker-tag">
-            {currentLine.speaker || '기록'}
-          </div>
+        <div className="day2-speaker-tag">
+          {currentLine.speaker || '기록'}
+        </div>
 
+        <div className="day2-paper-panel min-h-[142px] px-9 pb-7 pt-9 md:px-12">
           <p className="min-h-[3.4rem] pr-16 font-serif text-[clamp(17px,1.3vw,23px)] leading-[1.7] text-[#2b2219] animate-fade-in">
             {currentLine.text}
           </p>
