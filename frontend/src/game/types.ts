@@ -8,6 +8,7 @@ export interface ChatMessage {
   sender: 'player' | 'sophie';
   text: string;
   time: string;
+  source?: 'script' | 'model' | 'fallback';
 }
 
 export interface Clue {

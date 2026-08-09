@@ -76,25 +76,27 @@ export const Day1DialogueScreen: React.FC<{
   day: number;
   dialogueData: DialogueLine[];
   onNextScreen: (screen: ScreenName) => void;
-  firstMemoryText: string;
-  setFirstMemoryText: (t: string) => void;
+  selectedMemoryId: string | null;
+  onSelectMemory: (id: string) => void;
 }> = ({
   day,
   dialogueData,
   onNextScreen,
-  firstMemoryText,
-  setFirstMemoryText,
+  selectedMemoryId,
+  onSelectMemory,
 }) => {
   const [dialogueIdx, setDialogueIdx] = useState(0);
   const [memoryPhase, setMemoryPhase] =
     useState<MemoryPhase>('dialogue');
+  // The ID is the source of truth end-to-end (App state -> here -> the
+  // server's /api/ai/chat). Never derive it by reverse-matching display
+  // text, which breaks the moment a writer edits a choice's label.
   const [selectedChoiceId, setSelectedChoiceId] = useState<
     (typeof DAY1_MEMORY_CHOICES)[number]['id'] | null
-  >(
-    () =>
-      DAY1_MEMORY_CHOICES.find((choice) => choice.label === firstMemoryText)
-        ?.id ?? null,
-  );
+  >(selectedMemoryId as (typeof DAY1_MEMORY_CHOICES)[number]['id'] | null);
+  const firstMemoryText =
+    DAY1_MEMORY_CHOICES.find((choice) => choice.id === selectedMemoryId)
+      ?.label ?? '';
   const [backgroundFailed, setBackgroundFailed] = useState(false);
   const [sophiePortraitFailed, setSophiePortraitFailed] = useState(false);
   const [noahPortraitFailed, setNoahPortraitFailed] = useState(false);
@@ -144,7 +146,7 @@ export const Day1DialogueScreen: React.FC<{
 
     memorySubmittedRef.current = true;
     setAutoEnabled(false);
-    setFirstMemoryText(choice.label);
+    onSelectMemory(choice.id);
     setMemoryPhase('recorded');
   };
 
@@ -186,7 +188,7 @@ export const Day1DialogueScreen: React.FC<{
     if (memoryPhase !== 'glitch') return;
 
     const timer = window.setTimeout(() => {
-      onNextScreen('Exploration');
+      onNextScreen('Chat');
     }, MEMORY_GLITCH_DURATION_MS);
 
     return () => window.clearTimeout(timer);

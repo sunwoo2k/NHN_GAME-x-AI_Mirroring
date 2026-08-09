@@ -30,6 +30,9 @@ export const DAY1_MEMORY_CHOICES = [
   },
 ] as const;
 
+export type Day1MemoryChoiceId =
+  (typeof DAY1_MEMORY_CHOICES)[number]['id'];
+
 export const DAY1_MEMORY_CONFIRM_LABEL = "이 기억을 선택한다";
 
 export const DAY1_MEMORY_RECORDED_TEXT = "기억 단편이 기록되었습니다.";
