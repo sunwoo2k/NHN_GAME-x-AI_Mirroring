@@ -4,28 +4,38 @@ import type { ChatMessage } from './game/types';
 import { DAY1_MEMORY_CHOICES, MOCK_DIALOGUE_DAY1 } from './data/day1';
 import { createDay2Dialogue } from './data/day2';
 import { DAY3_DIALOGUE_LINES } from './data/day3';
+import { DAY4_DIALOGUE_LINES } from './data/day4';
+import { DAY5_DIALOGUE_LINES } from './data/day5';
+import type { Day5Choice } from './data/day5';
 import { INITIAL_CLUES } from './data/clues';
 import { GameViewport } from './components/common/GameViewport';
 import { GameHeader } from './components/common/GameHeader';
+import { DeveloperScreenSelector } from './components/developer/DeveloperScreenSelector';
 import { TitleScreen } from './screens/title/TitleScreen';
 import { Day0CutsceneScreen } from './screens/day0/Day0CutsceneScreen';
 import { PrologueScreen } from './screens/prologue/PrologueScreen';
 import { Day1DialogueScreen } from './screens/day1/Day1DialogueScreen';
 import { Day2DialogueScreen } from './screens/day2/Day2DialogueScreen';
 import { Day3DialogueScreen } from './screens/day3/Day3DialogueScreen';
+import { Day4DialogueScreen } from './screens/day4/Day4DialogueScreen';
+import { Day5DialogueScreen } from './screens/day5/Day5DialogueScreen';
 import { Day1ExplorationScreen } from './screens/day1/Day1ExplorationScreen';
 import { Day2ExplorationScreen } from './screens/day2/Day2ExplorationScreen';
 import { Day3ExplorationScreen } from './screens/day3/Day3ExplorationScreen';
+import { Day4ExplorationScreen } from './screens/day4/Day4ExplorationScreen';
 import { Day1InspectModal } from './screens/day1/Day1InspectModal';
 import { Day2InspectModal } from './screens/day2/Day2InspectModal';
 import { Day3InspectModal } from './screens/day3/Day3InspectModal';
 import type { Day3FrameSide } from './screens/day3/Day3InspectModal';
+import { Day4InspectModal } from './screens/day4/Day4InspectModal';
+import { Day5SelectionScreen } from './screens/day5/Day5SelectionScreen';
 import { ChatScreen } from './screens/shared/ChatScreen';
 import { VideoCallScreen } from './screens/shared/VideoCallScreen';
 import { MemoryNotebookScreen } from './screens/shared/MemoryNotebookScreen';
 import { FlashbackScreen } from './screens/shared/FlashbackScreen';
 import { GlitchScreen } from './screens/shared/GlitchScreen';
-import { TemporaryEndingScreen } from './screens/ending/TemporaryEndingScreen';
+import { EndingCageScreen } from './screens/ending/EndingCageScreen';
+import { EndingTruthScreen } from './screens/ending/EndingTruthScreen';
 import { createDay1ChatInitialMessages } from './data/ai/day1';
 
 /* ==========================================
@@ -50,6 +60,8 @@ export default function App() {
   const [day2RequiredClueComplete, setDay2RequiredClueComplete] = useState(false);
   const [day3FrameSide, setDay3FrameSide] = useState<Day3FrameSide>('front');
   const [day3RequiredClueComplete, setDay3RequiredClueComplete] = useState(false);
+  const [day4PrescriptionRevealed, setDay4PrescriptionRevealed] = useState(false);
+  const [day4RequiredClueComplete, setDay4RequiredClueComplete] = useState(false);
   // Day-scoped AI chat history, owned here (not by ChatScreen) so leaving
   // and re-entering the chat during the same day keeps prior messages.
   const [chatHistoryByDay, setChatHistoryByDay] = useState<
@@ -73,6 +85,71 @@ export default function App() {
 
   const goHome = () => { setCurrentScreen('Title'); setCurrentDay(0); };
 
+  const handleDay5Choice = (choice: Day5Choice) => {
+    setCurrentScreen(choice === 'face' ? 'EndingTruth' : 'EndingCage');
+  };
+
+  // Dev-panel only: jump straight to a day/screen or clue inspector.
+  const setDay = setCurrentDay;
+  const setScreen = setCurrentScreen;
+  const openInspectScreen = (day: number, clueId: string) => {
+    setCurrentDay(day);
+    setInspectClueId(clueId);
+    setPrevScreen('Exploration');
+    setCurrentScreen('InspectModal');
+  };
+  const openNotebookScreen = (day: number) => {
+    setCurrentDay(day);
+    setPrevScreen('Exploration');
+    setCurrentScreen('MemoryNotebook');
+  };
+
+  const resetDay1State = () => {
+    setDay1PhotoFlipped(false);
+    setDay1RequiredClueComplete(false);
+    setClues((prev) => prev.map((c) => (c.id === 'c1' ? { ...c, acquired: false } : c)));
+    setCurrentDay(1);
+    setCurrentScreen('Exploration');
+  };
+
+  const resetDay2State = () => {
+    setDay2RequiredClueComplete(false);
+    setClues((prev) => prev.map((c) => (c.id === 'c2' ? { ...c, acquired: false } : c)));
+    setCurrentDay(2);
+    setCurrentScreen('Exploration');
+  };
+
+  const resetDay3State = () => {
+    setDay3FrameSide('front');
+    setDay3RequiredClueComplete(false);
+    setClues((prev) => prev.map((c) => (c.id === 'c3' ? { ...c, acquired: false } : c)));
+    setCurrentDay(3);
+    setCurrentScreen('Exploration');
+  };
+
+  const resetDay4State = () => {
+    setDay4PrescriptionRevealed(false);
+    setDay4RequiredClueComplete(false);
+    setClues((prev) => prev.map((c) => (c.id === 'c4' ? { ...c, acquired: false } : c)));
+    setCurrentDay(4);
+    setCurrentScreen('Exploration');
+  };
+
+  const resetAllState = () => {
+    setSelectedDay1MemoryId(null);
+    setDay1PhotoFlipped(false);
+    setDay1RequiredClueComplete(false);
+    setDay2RequiredClueComplete(false);
+    setDay3FrameSide('front');
+    setDay3RequiredClueComplete(false);
+    setDay4PrescriptionRevealed(false);
+    setDay4RequiredClueComplete(false);
+    setChatHistoryByDay({});
+    setClues((prev) => prev.map((c) => ({ ...c, acquired: false })));
+    setCurrentDay(0);
+    setCurrentScreen('Title');
+  };
+
   const renderScreen = () => {
     switch(currentScreen) {
       case 'Title':
@@ -95,6 +172,24 @@ export default function App() {
           return (
             <Day3DialogueScreen
               dialogueData={DAY3_DIALOGUE_LINES}
+              onNextScreen={setCurrentScreen}
+            />
+          );
+        }
+
+        if (currentDay === 4) {
+          return (
+            <Day4DialogueScreen
+              dialogueData={DAY4_DIALOGUE_LINES}
+              onNextScreen={setCurrentScreen}
+            />
+          );
+        }
+
+        if (currentDay === 5) {
+          return (
+            <Day5DialogueScreen
+              dialogueData={DAY5_DIALOGUE_LINES}
               onNextScreen={setCurrentScreen}
             />
           );
@@ -133,10 +228,24 @@ export default function App() {
               openNotebook={openNotebook}
               onNextDay={() => {
                 setCurrentDay(4);
-                // TODO: once Day4DialogueScreen exists, route here instead of TemporaryEnding
-                setCurrentScreen('TemporaryEnding');
+                setCurrentScreen('Dialogue');
               }}
               day3RequiredClueComplete={day3RequiredClueComplete}
+            />
+          );
+        }
+
+        if (currentDay === 4) {
+          return (
+            <Day4ExplorationScreen
+              clues={clues}
+              openModal={openModal}
+              openNotebook={openNotebook}
+              onNextDay={() => {
+                setCurrentDay(5);
+                setCurrentScreen('Dialogue');
+              }}
+              day4RequiredClueComplete={day4RequiredClueComplete}
             />
           );
         }
@@ -201,6 +310,30 @@ export default function App() {
           );
         }
 
+        if (currentDay === 4 || inspectClueId === 'c4') {
+          return (
+            <>
+              <Day4ExplorationScreen
+                clues={clues}
+                openModal={() => {}}
+                openNotebook={openNotebook}
+                onNextDay={() => {}}
+                day4RequiredClueComplete={day4RequiredClueComplete}
+              />
+              <Day4InspectModal
+                clueId={inspectClueId || 'c4'}
+                clues={clues}
+                onClose={closeModal}
+                onAcquire={handleAcquireClue}
+                day4PrescriptionRevealed={day4PrescriptionRevealed}
+                setDay4PrescriptionRevealed={setDay4PrescriptionRevealed}
+                day4RequiredClueComplete={day4RequiredClueComplete}
+                setDay4RequiredClueComplete={setDay4RequiredClueComplete}
+              />
+            </>
+          );
+        }
+
         return (
           <>
             <Day1ExplorationScreen
@@ -259,6 +392,16 @@ export default function App() {
                 dialogueData={DAY3_DIALOGUE_LINES}
                 onNextScreen={() => {}}
               />
+            ) : currentDay === 4 ? (
+              <Day4DialogueScreen
+                dialogueData={DAY4_DIALOGUE_LINES}
+                onNextScreen={() => {}}
+              />
+            ) : currentDay === 5 ? (
+              <Day5DialogueScreen
+                dialogueData={DAY5_DIALOGUE_LINES}
+                onNextScreen={() => {}}
+              />
             ) : (
               <Day1DialogueScreen
                 day={1}
@@ -275,8 +418,12 @@ export default function App() {
         return <FlashbackScreen onClose={() => setCurrentScreen('Exploration')} />;
       case 'Glitch':
         return <GlitchScreen />;
-      case 'TemporaryEnding':
-        return <TemporaryEndingScreen />;
+      case 'Day5Selection':
+        return <Day5SelectionScreen onChoice={handleDay5Choice} />;
+      case 'EndingCage':
+        return <EndingCageScreen />;
+      case 'EndingTruth':
+        return <EndingTruthScreen />;
       default:
         return <div className="p-10 text-white">Error: Unknown Screen</div>;
     }
@@ -314,10 +461,31 @@ export default function App() {
       `}</style>
 
       {/* Game UI Layer */}
-      <GameHeader day={currentDay} theme={currentScreen === 'Chat' ? 'light' : 'dark'} openNotebook={openNotebook} goHome={goHome} />
+      <GameHeader
+        day={currentDay}
+        theme={currentScreen === 'Chat' || currentScreen === 'EndingTruth' ? 'light' : 'dark'}
+        openNotebook={openNotebook}
+        goHome={goHome}
+      />
 
       {/* Current Screen Layer */}
       {renderScreen()}
+
+      {/* Dev Tools Layer */}
+      <DeveloperScreenSelector
+        currentScreen={currentScreen}
+        currentDay={currentDay}
+        inspectClueId={inspectClueId}
+        setScreen={setScreen}
+        setDay={setDay}
+        openInspectScreen={openInspectScreen}
+        openNotebookScreen={openNotebookScreen}
+        resetDay1State={resetDay1State}
+        resetDay2State={resetDay2State}
+        resetDay3State={resetDay3State}
+        resetDay4State={resetDay4State}
+        resetAllState={resetAllState}
+      />
     </GameViewport>
   );
 }

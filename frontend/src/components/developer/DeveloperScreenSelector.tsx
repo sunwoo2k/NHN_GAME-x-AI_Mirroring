@@ -18,6 +18,8 @@ export const DeveloperScreenSelector: React.FC<{
   openNotebookScreen: (day: number) => void;
   resetDay1State: () => void;
   resetDay2State: () => void;
+  resetDay3State: () => void;
+  resetDay4State: () => void;
   resetAllState: () => void;
 }> = ({
   currentScreen,
@@ -29,6 +31,8 @@ export const DeveloperScreenSelector: React.FC<{
   openNotebookScreen,
   resetDay1State,
   resetDay2State,
+  resetDay3State,
+  resetDay4State,
   resetAllState,
 }) => {
   const [isOpen, setIsOpen] = useState(true);
@@ -111,9 +115,60 @@ export const DeveloperScreenSelector: React.FC<{
       onClick: () => openInspectScreen(2, 'c2'),
     },
     {
-      label: 'Ending',
-      isActive: currentScreen === 'TemporaryEnding',
-      onClick: goto(3, 'TemporaryEnding'),
+      label: 'Day 3 Dialogue',
+      isActive: currentDay === 3 && currentScreen === 'Dialogue',
+      onClick: goto(3, 'Dialogue'),
+    },
+    {
+      label: 'Day 3 Exploration',
+      isActive: currentDay === 3 && currentScreen === 'Exploration',
+      onClick: goto(3, 'Exploration'),
+    },
+    {
+      label: 'Day 3 Frame Inspect',
+      isActive:
+        currentScreen === 'InspectModal' &&
+        currentDay === 3 &&
+        inspectClueId === 'c3',
+      onClick: () => openInspectScreen(3, 'c3'),
+    },
+    {
+      label: 'Day 4 Dialogue',
+      isActive: currentDay === 4 && currentScreen === 'Dialogue',
+      onClick: goto(4, 'Dialogue'),
+    },
+    {
+      label: 'Day 4 Exploration',
+      isActive: currentDay === 4 && currentScreen === 'Exploration',
+      onClick: goto(4, 'Exploration'),
+    },
+    {
+      label: 'Day 4 Prescription Inspect',
+      isActive:
+        currentScreen === 'InspectModal' &&
+        currentDay === 4 &&
+        inspectClueId === 'c4',
+      onClick: () => openInspectScreen(4, 'c4'),
+    },
+    {
+      label: 'Day 5 Dialogue',
+      isActive: currentDay === 5 && currentScreen === 'Dialogue',
+      onClick: goto(5, 'Dialogue'),
+    },
+    {
+      label: 'Day 5 Selection',
+      isActive: currentScreen === 'Day5Selection',
+      onClick: goto(5, 'Day5Selection'),
+    },
+    {
+      label: 'Ending · 새장',
+      isActive: currentScreen === 'EndingCage',
+      onClick: goto(5, 'EndingCage'),
+    },
+    {
+      label: 'Ending · 트루엔딩',
+      isActive: currentScreen === 'EndingTruth',
+      onClick: goto(5, 'EndingTruth'),
     },
   ];
 
@@ -180,6 +235,20 @@ export const DeveloperScreenSelector: React.FC<{
           className="rounded bg-red-950/70 px-2 py-1 text-left text-[10px] text-red-300 transition-colors hover:bg-red-900 hover:text-red-100 focus:outline-none focus-visible:ring-1 focus-visible:ring-red-400"
         >
           [TEST] Day 2 상태 초기화
+        </button>
+        <button
+          type="button"
+          onClick={resetDay3State}
+          className="rounded bg-red-950/70 px-2 py-1 text-left text-[10px] text-red-300 transition-colors hover:bg-red-900 hover:text-red-100 focus:outline-none focus-visible:ring-1 focus-visible:ring-red-400"
+        >
+          [TEST] Day 3 상태 초기화
+        </button>
+        <button
+          type="button"
+          onClick={resetDay4State}
+          className="rounded bg-red-950/70 px-2 py-1 text-left text-[10px] text-red-300 transition-colors hover:bg-red-900 hover:text-red-100 focus:outline-none focus-visible:ring-1 focus-visible:ring-red-400"
+        >
+          [TEST] Day 4 상태 초기화
         </button>
         <button
           type="button"
