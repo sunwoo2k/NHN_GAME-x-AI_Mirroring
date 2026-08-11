@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
+  Check,
   ChevronRight,
   FastForward,
   Pause,
@@ -13,9 +14,16 @@ import type { ScreenName } from '../../game/screenTypes';
 import {
   DAY2_DIALOGUE_OBJECTIVE,
   DAY2_DIALOGUE_SUBTITLE,
+  DAY2_MEMORY_CHOICES,
+  DAY2_MEMORY_CHOICE_QUESTION,
+  DAY2_MEMORY_CONFIRM_LABEL,
+  DAY2_MEMORY_RECORDED_TEXT,
 } from '../../data/day2';
 
+type MemoryPhase = 'dialogue' | 'input' | 'recorded';
+
 const AUTO_ADVANCE_DURATION_MS = 2200;
+const MEMORY_RECORDED_DURATION_MS = 700;
 const DAY2_DIALOGUE_BACKGROUND = '/assets/day2/living-room-background.png';
 const SOPHIE_PORTRAIT = '/assets/day1/sophie-portrait.png';
 const NOAH_PORTRAIT = '/assets/day1/noah-portrait.png';
@@ -55,21 +63,52 @@ const DialogueMenuButton: React.FC<DialogueMenuButtonProps> = ({
 export const Day2DialogueScreen: React.FC<{
   dialogueData: DialogueLine[];
   onNextScreen: (screen: ScreenName) => void;
-}> = ({ dialogueData, onNextScreen }) => {
+  selectedMemoryId: string | null;
+  onSelectMemory: (id: string) => void;
+}> = ({
+  dialogueData,
+  onNextScreen,
+  selectedMemoryId,
+  onSelectMemory,
+}) => {
   const [dialogueIdx, setDialogueIdx] = useState(0);
+  const [memoryPhase, setMemoryPhase] =
+    useState<MemoryPhase>('dialogue');
+  const [selectedChoiceId, setSelectedChoiceId] = useState<
+    (typeof DAY2_MEMORY_CHOICES)[number]['id'] | null
+  >(
+    selectedMemoryId as
+      | (typeof DAY2_MEMORY_CHOICES)[number]['id']
+      | null,
+  );
   const [backgroundFailed, setBackgroundFailed] = useState(false);
   const [sophiePortraitFailed, setSophiePortraitFailed] = useState(false);
   const [noahPortraitFailed, setNoahPortraitFailed] = useState(false);
   const [autoEnabled, setAutoEnabled] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
+  const memorySubmittedRef = useRef(false);
 
   const currentLine = dialogueData[dialogueIdx] ?? {
     speaker: '',
     text: '',
   };
+  const isMemoryPrompt =
+    dialogueIdx === dialogueData.length - 1 && !selectedMemoryId;
 
   const handleAdvance = useCallback(() => {
-    if (logOpen || dialogueData.length === 0) return;
+    if (
+      logOpen ||
+      memoryPhase !== 'dialogue' ||
+      dialogueData.length === 0
+    ) {
+      return;
+    }
+
+    if (isMemoryPrompt) {
+      setAutoEnabled(false);
+      setMemoryPhase('input');
+      return;
+    }
 
     if (dialogueIdx < dialogueData.length - 1) {
       setDialogueIdx((previous) => previous + 1);
@@ -78,17 +117,38 @@ export const Day2DialogueScreen: React.FC<{
 
     setAutoEnabled(false);
     onNextScreen('Exploration');
-  }, [dialogueData.length, dialogueIdx, logOpen, onNextScreen]);
+  }, [
+    dialogueData.length,
+    dialogueIdx,
+    isMemoryPrompt,
+    logOpen,
+    memoryPhase,
+    onNextScreen,
+  ]);
+
+  const handleConfirmChoice = () => {
+    if (memorySubmittedRef.current || !selectedChoiceId) return;
+
+    const choice = DAY2_MEMORY_CHOICES.find(
+      (item) => item.id === selectedChoiceId,
+    );
+    if (!choice) return;
+
+    memorySubmittedRef.current = true;
+    setAutoEnabled(false);
+    onSelectMemory(choice.id);
+    setMemoryPhase('recorded');
+  };
 
   const handleSkip = () => {
-    if (dialogueData.length === 0) return;
+    if (dialogueData.length === 0 || memoryPhase !== 'dialogue') return;
 
     setAutoEnabled(false);
     setDialogueIdx(dialogueData.length - 1);
   };
 
   useEffect(() => {
-    if (!autoEnabled || logOpen) return;
+    if (!autoEnabled || logOpen || memoryPhase !== 'dialogue') return;
 
     const timer = window.setTimeout(
       handleAdvance,
@@ -96,7 +156,17 @@ export const Day2DialogueScreen: React.FC<{
     );
 
     return () => window.clearTimeout(timer);
-  }, [autoEnabled, dialogueIdx, handleAdvance, logOpen]);
+  }, [autoEnabled, dialogueIdx, handleAdvance, logOpen, memoryPhase]);
+
+  useEffect(() => {
+    if (memoryPhase !== 'recorded') return;
+
+    const timer = window.setTimeout(() => {
+      onNextScreen('Exploration');
+    }, MEMORY_RECORDED_DURATION_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [memoryPhase, onNextScreen]);
 
   const portraitSrc =
     currentLine.speaker === '소피'
@@ -218,6 +288,38 @@ export const Day2DialogueScreen: React.FC<{
           cursor: not-allowed;
           opacity: .45;
         }
+
+        .day2-memory-choice-card {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          padding: 8px 14px;
+          border: 1px solid #6a5945;
+          background: #b9ab8c;
+          color: #35291e;
+          font-family: serif;
+          font-size: clamp(12px, 1vw, 14px);
+          line-height: 1.45;
+          text-align: left;
+          cursor: pointer;
+          transition: filter 150ms ease, background-color 150ms ease, border-color 150ms ease;
+        }
+
+        .day2-memory-choice-card:hover {
+          filter: brightness(1.08);
+        }
+
+        .day2-memory-choice-card:focus-visible {
+          outline: none;
+          box-shadow: 0 0 0 2px #8d7653;
+        }
+
+        .day2-memory-choice-card.is-selected {
+          border: 2px solid #4a3524;
+          background: #eee3cc;
+          font-weight: 700;
+        }
       `}</style>
 
       {!backgroundFailed ? (
@@ -287,25 +389,89 @@ export const Day2DialogueScreen: React.FC<{
 
       <div
         className="absolute inset-x-[1.5%] bottom-[1.5%] z-30"
-        onClick={handleAdvance}
+        onClick={memoryPhase === 'dialogue' ? handleAdvance : undefined}
       >
-        <div className="day2-speaker-tag">
-          {currentLine.speaker || '기록'}
-        </div>
+        {memoryPhase === 'dialogue' && (
+          <div className="day2-speaker-tag">
+            {currentLine.speaker || '기록'}
+          </div>
+        )}
 
         <div className="day2-paper-panel min-h-[142px] px-9 pb-7 pt-9 md:px-12">
-          <p className="min-h-[3.4rem] pr-16 font-serif text-[clamp(17px,1.3vw,23px)] leading-[1.7] text-[#2b2219] animate-fade-in">
-            {currentLine.text}
-          </p>
+          {memoryPhase === 'recorded' ? (
+            <div className="py-3 text-center animate-fade-in">
+              <p className="font-serif text-xl leading-relaxed text-[#2e251c]">
+                {DAY2_MEMORY_RECORDED_TEXT}
+              </p>
+              <p className="mt-1 text-sm tracking-wide text-[#786448]">
+                기억 노트 ②
+              </p>
+            </div>
+          ) : memoryPhase === 'input' ? (
+            <div
+              className="flex flex-col gap-2 animate-fade-in"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <p className="font-serif text-[clamp(13px,1.1vw,16px)] font-bold text-[#35291e]">
+                {DAY2_MEMORY_CHOICE_QUESTION}
+              </p>
 
-          <div
-            className="absolute bottom-5 right-8 flex items-center gap-1 font-serif text-sm text-[#6b5a42]"
-            style={{
-              animation: 'day2-paper-arrow 1.15s ease-in-out infinite',
-            }}
-          >
-            클릭하여 진행 <ChevronRight size={17} />
-          </div>
+              <div
+                role="radiogroup"
+                aria-label={DAY2_MEMORY_CHOICE_QUESTION}
+                className="flex flex-col gap-1.5"
+              >
+                {DAY2_MEMORY_CHOICES.map((choice) => {
+                  const isSelected = selectedChoiceId === choice.id;
+                  return (
+                    <button
+                      key={choice.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      onClick={() => setSelectedChoiceId(choice.id)}
+                      className={`day2-memory-choice-card ${
+                        isSelected ? 'is-selected' : ''
+                      }`}
+                    >
+                      <span>{choice.label}</span>
+                      {isSelected && (
+                        <Check
+                          size={16}
+                          className="shrink-0 text-[#4a3524]"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleConfirmChoice}
+                disabled={!selectedChoiceId}
+                className="self-end border border-[#3d3227] bg-[#3a3025] px-6 py-1.5 font-serif text-sm font-bold text-[#eee0c7] shadow transition hover:bg-[#4a3c2e] focus:outline-none focus:ring-2 focus:ring-[#8d7653] disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                {DAY2_MEMORY_CONFIRM_LABEL}
+              </button>
+            </div>
+          ) : (
+            <>
+              <p className="min-h-[3.4rem] pr-16 font-serif text-[clamp(17px,1.3vw,23px)] leading-[1.7] text-[#2b2219] animate-fade-in">
+                {currentLine.text}
+              </p>
+
+              <div
+                className="absolute bottom-5 right-8 flex items-center gap-1 font-serif text-sm text-[#6b5a42]"
+                style={{
+                  animation: 'day2-paper-arrow 1.15s ease-in-out infinite',
+                }}
+              >
+                클릭하여 진행 <ChevronRight size={17} />
+              </div>
+            </>
+          )}
         </div>
 
         <div
@@ -318,11 +484,13 @@ export const Day2DialogueScreen: React.FC<{
               autoEnabled ? <Pause size={14} /> : <Play size={14} />
             }
             active={autoEnabled}
+            disabled={memoryPhase !== 'dialogue'}
             onClick={() => setAutoEnabled((previous) => !previous)}
           />
           <DialogueMenuButton
             label="SKIP"
             icon={<FastForward size={14} />}
+            disabled={memoryPhase !== 'dialogue'}
             onClick={handleSkip}
           />
           <DialogueMenuButton

@@ -55,7 +55,10 @@ test('프롬프트는 클라이언트 문장이 아니라 서버의 기억 원�
   const { context, ...request } = validated;
   const { input, memory } = buildSophiePrompt(request, context);
 
-  assert.equal(memory.canonicalText, '햇빛이 유난히 따뜻했던 오후');
+  assert.equal(
+    memory.canonicalText,
+    '햇빛이 유난히 따뜻했던 오후였지만, 우리는 무슨 말을 해야 할지 몰라 한참 침묵했다.',
+  );
   assert.match(input[0].content, /서버가 확인한 고정 정보/);
   assert.match(input[0].content, /햇빛이 유난히 따뜻했던 오후/);
   assert.equal(input.at(-1).role, 'user');

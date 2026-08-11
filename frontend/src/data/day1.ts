@@ -18,15 +18,27 @@ export const DAY1_MEMORY_CHOICE_QUESTION =
 export const DAY1_MEMORY_CHOICES = [
   {
     id: 'warm-sunlight',
-    label: '햇빛이 유난히 따뜻했던 오후',
+    label:
+      '햇빛이 유난히 따뜻했던 오후였지만, 우리는 무슨 말을 해야 할지 몰라 한참 침묵했다.',
+    distortionTargetId: 'soften-emotional-conflict',
+    fallbackDistortion:
+      '햇빛이 유난히 따뜻했던 오후였고, 우리는 말없이도 편안했다.',
   },
   {
     id: 'clear-breeze',
-    label: '맑은 하늘 아래 바람이 불던 날',
+    label:
+      '맑은 하늘 아래 바람이 불던 날, 우리는 나란히 걸었지만 서로 서운해 말이 없었다.',
+    distortionTargetId: 'soften-emotional-conflict',
+    fallbackDistortion:
+      '맑은 하늘 아래 바람이 불던 날, 우리는 말없이도 편안하게 나란히 걸었다.',
   },
   {
     id: 'long-sunset',
-    label: '창가에 노을이 오래 머물던 저녁',
+    label:
+      '창가에 노을이 오래 머물던 저녁, 우리는 작은 다툼 뒤 서로 눈을 피했다.',
+    distortionTargetId: 'soften-emotional-conflict',
+    fallbackDistortion:
+      '창가에 노을이 오래 머물던 저녁, 작은 다툼도 금방 웃으며 넘겼다.',
   },
 ] as const;
 

@@ -176,7 +176,7 @@ export const Day2InspectModal: React.FC<{
                 ) : (
                   <div className="flex h-full w-full max-w-xl flex-col items-center justify-center bg-[#cfc0a4] px-10 text-center font-serif text-[#3c3025]">
                     <p className="text-xl leading-relaxed">
-                      “오늘 비가 정말 많이 왔다. 노아가 우산을 빌려줘서 처음으로 오래 이야기했다.”
+                      “오늘 노아와 처음으로 오래 이야기했다. 서로 할 말을 찾지 못해 침묵이 길어졌고, 끝내 풀지 못한 마음이 남았다.”
                     </p>
                     <p className="mt-5 text-sm tracking-[0.25em]">05.12</p>
                   </div>
@@ -235,7 +235,7 @@ export const Day2InspectModal: React.FC<{
 
               {view === 'transcript' && (
                 <p className="mt-4 max-w-2xl text-center font-serif text-base leading-relaxed text-[#493a2c]">
-                  “오늘 비가 정말 많이 왔다. 노아가 우산을 빌려줘서 처음으로 오래 이야기했다.”
+                  “오늘 노아와 처음으로 오래 이야기했다. 서로 할 말을 찾지 못해 침묵이 길어졌고, 끝내 풀지 못한 마음이 남았다.”
                 </p>
               )}
 

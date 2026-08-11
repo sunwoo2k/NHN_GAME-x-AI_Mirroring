@@ -55,3 +55,9 @@ export const DAY4_PRESCRIPTION_REVEAL_TEXT =
   '빛에 비춰보니 지워졌던 글자가 희미하게 드러난다.';
 
 export const DAY4_PRESCRIPTION_CONFIRMED_BANNER = '✓ Day 4 필수 실마리 1/1 확인';
+
+export const DAY4_MEMORY_COMPARISON_EVIDENCE_LABEL =
+  'DIARY FRAGMENT / 05.10';
+
+export const DAY4_MEMORY_COMPARISON_EVIDENCE_TEXT =
+  '노아가 기억하는 나는 점점 내가 아닌 사람이 되어 간다.';

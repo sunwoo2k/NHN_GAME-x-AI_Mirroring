@@ -9,16 +9,22 @@ import {
   Settings,
 } from 'lucide-react';
 import type { DialogueLine } from '../../game/types';
+import type { MemoryCorrectionDecision } from '../../game/types';
 import type { ScreenName } from '../../game/screenTypes';
+import { requestMemoryDistortion } from '../../ai/client';
+import { MemoryComparisonScreen } from '../shared/MemoryComparisonScreen';
 import {
   DAY3_DIALOGUE_GLITCH_LINE_INDEX,
   DAY3_DIALOGUE_OBJECTIVE,
+  DAY3_DISTORTED_MEMORY_PLACEHOLDER,
+  DAY3_DISTORTION_LINE_INDEX,
   DAY3_GLITCH_TEXT,
   DAY3_SUBTITLE,
 } from '../../data/day3';
 
 const AUTO_ADVANCE_DURATION_MS = 2200;
 const GLITCH_DURATION_MS = 380; // within the requested 300-450ms window
+const DISTORTION_REVEAL_DELAY_MS = 1100;
 const DAY3_DIALOGUE_BACKGROUND = '/assets/day3/bedroom-night-background.png';
 const SOPHIE_PORTRAIT = '/assets/day1/sophie-portrait.png';
 const NOAH_PORTRAIT = '/assets/day1/noah-portrait.png';
@@ -58,7 +64,21 @@ const DialogueMenuButton: React.FC<DialogueMenuButtonProps> = ({
 export const Day3DialogueScreen: React.FC<{
   dialogueData: DialogueLine[];
   onNextScreen: (screen: ScreenName) => void;
-}> = ({ dialogueData, onNextScreen }) => {
+  selectedMemory: {
+    id: string;
+    label: string;
+    distortionTargetId: string;
+    fallbackDistortion: string;
+  } | null;
+  memoryDecision: MemoryCorrectionDecision | null;
+  onResolveMemory: (decision: MemoryCorrectionDecision) => void;
+}> = ({
+  dialogueData,
+  onNextScreen,
+  selectedMemory,
+  memoryDecision,
+  onResolveMemory,
+}) => {
   const [dialogueIdx, setDialogueIdx] = useState(0);
   const [backgroundFailed, setBackgroundFailed] = useState(false);
   const [sophiePortraitFailed, setSophiePortraitFailed] = useState(false);
@@ -66,16 +86,43 @@ export const Day3DialogueScreen: React.FC<{
   const [autoEnabled, setAutoEnabled] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [glitchActive, setGlitchActive] = useState(false);
-  const glitchPlayedRef = useRef(false);
+  const [showComparison, setShowComparison] = useState(false);
+  const [distortionText, setDistortionText] = useState(
+    selectedMemory?.fallbackDistortion ?? '기억의 원문을 불러올 수 없다.',
+  );
+  const distortionSequencePlayedRef = useRef(false);
+  const systemGlitchPlayedRef = useRef(false);
+  const distortionDelayTimerRef = useRef<number | null>(null);
   const glitchTimerRef = useRef<number | null>(null);
 
-  const currentLine = dialogueData[dialogueIdx] ?? {
+  const resolvedDialogueData = dialogueData.map((line) =>
+    line.text === DAY3_DISTORTED_MEMORY_PLACEHOLDER
+      ? { ...line, text: distortionText }
+      : line,
+  );
+
+  const currentLine = resolvedDialogueData[dialogueIdx] ?? {
     speaker: '',
     text: '',
   };
 
   const handleAdvance = useCallback(() => {
-    if (logOpen || glitchActive || dialogueData.length === 0) return;
+    if (
+      logOpen ||
+      glitchActive ||
+      showComparison ||
+      dialogueData.length === 0
+    ) {
+      return;
+    }
+
+    if (
+      dialogueIdx === DAY3_DISTORTION_LINE_INDEX &&
+      selectedMemory !== null &&
+      memoryDecision === null
+    ) {
+      return;
+    }
 
     if (dialogueIdx < dialogueData.length - 1) {
       setDialogueIdx((previous) => previous + 1);
@@ -84,13 +131,26 @@ export const Day3DialogueScreen: React.FC<{
 
     setAutoEnabled(false);
     onNextScreen('Exploration');
-  }, [dialogueData.length, dialogueIdx, glitchActive, logOpen, onNextScreen]);
+  }, [
+    dialogueData.length,
+    dialogueIdx,
+    glitchActive,
+    logOpen,
+    memoryDecision,
+    onNextScreen,
+    selectedMemory,
+    showComparison,
+  ]);
 
   const handleSkip = () => {
     if (dialogueData.length === 0) return;
 
     setAutoEnabled(false);
-    setDialogueIdx(dialogueData.length - 1);
+    setDialogueIdx(
+      selectedMemory !== null && memoryDecision === null
+        ? DAY3_DISTORTION_LINE_INDEX
+        : dialogueData.length - 1,
+    );
   };
 
   useEffect(() => {
@@ -101,16 +161,82 @@ export const Day3DialogueScreen: React.FC<{
     return () => window.clearTimeout(timer);
   }, [autoEnabled, dialogueIdx, glitchActive, handleAdvance, logOpen]);
 
-  // Fire the glitch beat exactly once, the first time the target line is shown.
+  useEffect(() => {
+    setDistortionText(
+      selectedMemory?.fallbackDistortion ?? '기억의 원문을 불러올 수 없다.',
+    );
+
+    if (!selectedMemory || memoryDecision !== null) return;
+
+    const controller = new AbortController();
+
+    requestMemoryDistortion(
+      {
+        interaction: 'memory-distortion',
+        day: 3,
+        memoryId: selectedMemory.id,
+        distortionTargetId: selectedMemory.distortionTargetId,
+        suspicionLevel: 0,
+      },
+      controller.signal,
+    )
+      .then((response) => {
+        if (!distortionSequencePlayedRef.current) {
+          setDistortionText(response.reply);
+        }
+      })
+      .catch(() => {
+        // The authored fallback is already visible. A network/model failure
+        // must never block the comparison or change the player's result.
+      });
+
+    return () => controller.abort();
+  }, [memoryDecision, selectedMemory]);
+
+  // Let Sophie finish the distorted line, then open the comparison after a
+  // short visual fracture. Player input is locked during this authored beat.
   useEffect(() => {
     if (
-      dialogueIdx !== DAY3_DIALOGUE_GLITCH_LINE_INDEX ||
-      glitchPlayedRef.current
+      dialogueIdx !== DAY3_DISTORTION_LINE_INDEX ||
+      selectedMemory === null ||
+      memoryDecision !== null ||
+      distortionSequencePlayedRef.current
     ) {
       return;
     }
 
-    glitchPlayedRef.current = true;
+    distortionSequencePlayedRef.current = true;
+    setAutoEnabled(false);
+
+    distortionDelayTimerRef.current = window.setTimeout(() => {
+      setGlitchActive(true);
+      distortionDelayTimerRef.current = null;
+
+      glitchTimerRef.current = window.setTimeout(() => {
+        setGlitchActive(false);
+        setShowComparison(true);
+        glitchTimerRef.current = null;
+      }, GLITCH_DURATION_MS);
+    }, DISTORTION_REVEAL_DELAY_MS);
+
+    return () => {
+      if (distortionDelayTimerRef.current !== null) {
+        window.clearTimeout(distortionDelayTimerRef.current);
+        distortionDelayTimerRef.current = null;
+      }
+    };
+  }, [dialogueIdx, memoryDecision, selectedMemory]);
+
+  // Fire the later system-slip glitch exactly once.
+  useEffect(() => {
+    if (
+      dialogueIdx !== DAY3_DIALOGUE_GLITCH_LINE_INDEX ||
+      systemGlitchPlayedRef.current
+    ) {
+      return;
+    }
+
+    systemGlitchPlayedRef.current = true;
     setGlitchActive(true);
 
     glitchTimerRef.current = window.setTimeout(() => {
@@ -128,11 +254,20 @@ export const Day3DialogueScreen: React.FC<{
 
   useEffect(() => {
     return () => {
+      if (distortionDelayTimerRef.current !== null) {
+        window.clearTimeout(distortionDelayTimerRef.current);
+      }
       if (glitchTimerRef.current !== null) {
         window.clearTimeout(glitchTimerRef.current);
       }
     };
   }, []);
+
+  const handleResolveMemory = (decision: MemoryCorrectionDecision) => {
+    setShowComparison(false);
+    onResolveMemory(decision);
+    setDialogueIdx(DAY3_DISTORTION_LINE_INDEX + 1);
+  };
 
   const portraitSrc =
     currentLine.speaker === '소피'
@@ -456,7 +591,7 @@ export const Day3DialogueScreen: React.FC<{
             </div>
 
             <div className="space-y-5">
-              {dialogueData.slice(0, dialogueIdx + 1).map((line, index) => (
+              {resolvedDialogueData.slice(0, dialogueIdx + 1).map((line, index) => (
                 <div
                   key={`${line.speaker}-${index}`}
                   className="border-l-2 border-[#4c4b52] pl-4"
@@ -472,6 +607,14 @@ export const Day3DialogueScreen: React.FC<{
             </div>
           </div>
         </div>
+      )}
+
+      {showComparison && selectedMemory && (
+        <MemoryComparisonScreen
+          originalText={selectedMemory.label}
+          distortedText={distortionText}
+          onResolve={handleResolveMemory}
+        />
       )}
     </div>
   );

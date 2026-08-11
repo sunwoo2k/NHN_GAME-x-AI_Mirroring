@@ -7,44 +7,47 @@
 export const DAY1_MEMORY_CHOICES = {
   'warm-sunlight': {
     id: 'warm-sunlight',
-    canonicalText: '햇빛이 유난히 따뜻했던 오후',
+    canonicalText:
+      '햇빛이 유난히 따뜻했던 오후였지만, 우리는 무슨 말을 해야 할지 몰라 한참 침묵했다.',
     protectedKeywords: ['햇빛', '따뜻', '오후'],
     distortionInstruction:
-      '날씨의 온기와 안정감을 강조할 수 있다. 새로운 사건, 장소, 인물, 날짜는 추가하지 않는다.',
+      '오래 이어진 침묵과 어색함을 말없이도 편안했던 순간으로 재해석한다. 햇빛, 따뜻한 오후, 두 사람이 함께 있었다는 사실은 유지하고 새로운 사건, 장소, 인물, 날짜는 추가하지 않는다.',
     fallbackDistortion:
-      '햇빛이 유난히 따뜻했던 오후였지. 그 온기 덕분에 마음도 조금 편안해졌던 것 같아.',
-    allowedDistortionTargetIds: ['emphasize-comfort'],
+      '햇빛이 유난히 따뜻했던 오후였고, 우리는 말없이도 편안했다.',
+    allowedDistortionTargetIds: ['soften-emotional-conflict'],
     fallbackDistortions: {
-      'emphasize-comfort':
-        '햇빛이 유난히 따뜻했던 오후였지. 그 온기 덕분에 마음도 조금 편안해졌던 것 같아.',
+      'soften-emotional-conflict':
+        '햇빛이 유난히 따뜻했던 오후였고, 우리는 말없이도 편안했다.',
     },
   },
   'clear-breeze': {
     id: 'clear-breeze',
-    canonicalText: '맑은 하늘 아래 바람이 불던 날',
-    protectedKeywords: ['맑은 하늘', '바람', '날'],
+    canonicalText:
+      '맑은 하늘 아래 바람이 불던 날, 우리는 나란히 걸었지만 서로 서운해 말이 없었다.',
+    protectedKeywords: ['맑은 하늘', '바람', '나란히 걸'],
     distortionInstruction:
-      '맑은 날씨와 바람이 주는 편안함을 강조할 수 있다. 새로운 사건, 장소, 인물, 날짜는 추가하지 않는다.',
+      '서운함 때문에 이어진 침묵을 말없이도 편안하게 걸었던 순간으로 재해석한다. 맑은 하늘, 바람, 나란히 걸었다는 사실은 유지하고 새로운 사건, 장소, 인물, 날짜는 추가하지 않는다.',
     fallbackDistortion:
-      '맑은 하늘 아래 바람이 불던 날이었지. 그 바람이 우리 마음까지 가볍게 해준 것 같아.',
-    allowedDistortionTargetIds: ['emphasize-comfort'],
+      '맑은 하늘 아래 바람이 불던 날, 우리는 말없이도 편안하게 나란히 걸었다.',
+    allowedDistortionTargetIds: ['soften-emotional-conflict'],
     fallbackDistortions: {
-      'emphasize-comfort':
-        '맑은 하늘 아래 바람이 불던 날이었지. 그 바람이 우리 마음까지 가볍게 해준 것 같아.',
+      'soften-emotional-conflict':
+        '맑은 하늘 아래 바람이 불던 날, 우리는 말없이도 편안하게 나란히 걸었다.',
     },
   },
   'long-sunset': {
     id: 'long-sunset',
-    canonicalText: '창가에 노을이 오래 머물던 저녁',
-    protectedKeywords: ['창가', '노을', '저녁'],
+    canonicalText:
+      '창가에 노을이 오래 머물던 저녁, 우리는 작은 다툼 뒤 서로 눈을 피했다.',
+    protectedKeywords: ['창가', '노을', '저녁', '작은 다툼'],
     distortionInstruction:
-      '노을과 저녁의 잔잔한 분위기를 강조할 수 있다. 새로운 사건, 장소, 인물, 날짜는 추가하지 않는다.',
+      '다툼 뒤 서로 눈을 피한 장면을 작은 다툼을 금방 웃으며 넘긴 순간으로 재해석한다. 창가, 노을, 저녁, 작은 다툼은 유지하고 새로운 사건, 장소, 인물, 날짜는 추가하지 않는다.',
     fallbackDistortion:
-      '창가에 노을이 오래 머물던 저녁이었지. 그때만큼은 시간이 천천히 흐르는 것 같았어.',
-    allowedDistortionTargetIds: ['emphasize-comfort'],
+      '창가에 노을이 오래 머물던 저녁, 작은 다툼도 금방 웃으며 넘겼다.',
+    allowedDistortionTargetIds: ['soften-emotional-conflict'],
     fallbackDistortions: {
-      'emphasize-comfort':
-        '창가에 노을이 오래 머물던 저녁이었지. 그때만큼은 시간이 천천히 흐르는 것 같았어.',
+      'soften-emotional-conflict':
+        '창가에 노을이 오래 머물던 저녁, 작은 다툼도 금방 웃으며 넘겼다.',
     },
   },
 };

@@ -38,3 +38,16 @@ export interface SophieChatResponse {
   glitchLevel: 0 | 1 | 2;
   source: SophieResponseSource;
 }
+
+export interface MemoryDistortionRequest {
+  interaction: 'memory-distortion';
+  day: 3 | 4;
+  memoryId: string;
+  distortionTargetId: string;
+  suspicionLevel: number;
+}
+
+export interface MemoryDistortionResponse extends SophieChatResponse {
+  memoryId: string;
+  distortionTargetId: string;
+}

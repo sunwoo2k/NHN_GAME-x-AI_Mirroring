@@ -339,7 +339,7 @@ export const Day2ExplorationScreen: React.FC<{
             )}
 
             <p className="mt-4 text-center font-serif text-lg text-[#3e3328]">
-              05.12. 그날에는 비 표시가 남아 있다.
+              05.12. 그날의 일정 위로 짧은 메모가 여러 번 덧쓰여 있다.
             </p>
           </section>
         </div>

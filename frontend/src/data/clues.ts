@@ -10,7 +10,8 @@ export const INITIAL_CLUES: Clue[] = [
   {
     id: 'c2',
     title: '소피의 음성 기록',
-    description: '05.12의 첫 만남에 대해 소피가 직접 남긴 기록. 그날은 비가 많이 왔다.',
+    description:
+      '05.12의 첫 만남에 대해 소피가 직접 남긴 기록. 그날의 어색함과 풀리지 않은 감정이 그대로 남아 있다.',
     acquired: false,
   },
   {

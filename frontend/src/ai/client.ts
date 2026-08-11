@@ -1,4 +1,6 @@
 import type {
+  MemoryDistortionRequest,
+  MemoryDistortionResponse,
   SophieChatRequest,
   SophieChatResponse,
   SophieEmotion,
@@ -50,6 +52,42 @@ const isSophieChatResponse = (
   );
 };
 
+const isMemoryDistortionResponse = (
+  value: unknown,
+): value is MemoryDistortionResponse => {
+  if (!isSophieChatResponse(value)) return false;
+
+  const candidate = value as SophieChatResponse & {
+    memoryId?: unknown;
+    distortionTargetId?: unknown;
+  };
+  return (
+    candidate.intent === 'distort_memory' &&
+    typeof candidate.memoryId === 'string' &&
+    typeof candidate.distortionTargetId === 'string'
+  );
+};
+
+const readJsonResponse = async (response: Response): Promise<unknown> => {
+  try {
+    return await response.json();
+  } catch {
+    throw new SophieChatClientError('AI 서버가 JSON을 반환하지 않았습니다.');
+  }
+};
+
+const throwIfRequestFailed = (response: Response, body: unknown) => {
+  if (response.ok) return;
+
+  const message =
+    body &&
+    typeof body === 'object' &&
+    typeof (body as Record<string, unknown>).error === 'string'
+      ? String((body as Record<string, unknown>).error)
+      : 'AI 서버 요청에 실패했습니다.';
+  throw new SophieChatClientError(message);
+};
+
 export const requestSophieReply = async (
   request: SophieChatRequest,
   signal?: AbortSignal,
@@ -61,25 +99,43 @@ export const requestSophieReply = async (
     signal,
   });
 
-  let body: unknown;
-  try {
-    body = await response.json();
-  } catch {
-    throw new SophieChatClientError('AI 서버가 JSON을 반환하지 않았습니다.');
-  }
-
-  if (!response.ok) {
-    const message =
-      body &&
-      typeof body === 'object' &&
-      typeof (body as Record<string, unknown>).error === 'string'
-        ? String((body as Record<string, unknown>).error)
-        : 'AI 서버 요청에 실패했습니다.';
-    throw new SophieChatClientError(message);
-  }
+  const body = await readJsonResponse(response);
+  throwIfRequestFailed(response, body);
 
   if (!isSophieChatResponse(body)) {
     throw new SophieChatClientError('AI 서버 응답 형식이 올바르지 않습니다.');
+  }
+
+  return body;
+};
+
+export const requestMemoryDistortion = async (
+  request: MemoryDistortionRequest,
+  signal?: AbortSignal,
+): Promise<MemoryDistortionResponse> => {
+  const response = await fetch(`${AI_API_BASE_URL}/api/ai/memory-distortion`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+    signal,
+  });
+
+  const body = await readJsonResponse(response);
+  throwIfRequestFailed(response, body);
+
+  if (!isMemoryDistortionResponse(body)) {
+    throw new SophieChatClientError(
+      '기억 왜곡 응답 형식이 올바르지 않습니다.',
+    );
+  }
+
+  if (
+    body.memoryId !== request.memoryId ||
+    body.distortionTargetId !== request.distortionTargetId
+  ) {
+    throw new SophieChatClientError(
+      '요청한 기억과 다른 왜곡 결과가 반환되었습니다.',
+    );
   }
 
   return body;

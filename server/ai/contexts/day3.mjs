@@ -1,10 +1,9 @@
 import { DAY1_AI_CONTEXT, DAY1_MEMORY_CHOICES } from './day1.mjs';
 
-// Day 3 "경고" currently only exposes the memory-distortion interaction
-// (§8.2), not general free chat. The frontend's Day 3 flow already plays a
-// scripted version of this beat (frontend/src/data/day3.ts
-// DAY3_DIALOGUE_LINES), so the core loop works with or without this being
-// wired up on the client side yet.
+// Day 3 "경고" exposes the memory-distortion interaction (§8.2), not general
+// free chat. Day3DialogueScreen calls this context through the dedicated
+// endpoint and always keeps an authored client fallback so model/network
+// failure cannot block the comparison decision.
 //
 // General Day 3 free chat is intentionally NOT enabled here: it would need
 // its own evasive topics / fallback copy confirmed by the narrative team

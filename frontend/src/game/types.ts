@@ -11,6 +11,8 @@ export interface ChatMessage {
   source?: 'script' | 'model' | 'fallback';
 }
 
+export type MemoryCorrectionDecision = 'corrected' | 'accepted';
+
 export interface Clue {
   id: string;
   title: string;

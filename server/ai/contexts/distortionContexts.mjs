@@ -1,10 +1,14 @@
 import { DAY3_DISTORTION_CONTEXT } from './day3.mjs';
+import { DAY4_DISTORTION_CONTEXT } from './day4.mjs';
 
 // Deliberately a separate registry from contexts/index.mjs's chat-day map.
 // A day being valid for memory-distortion must not silently make
 // POST /api/ai/chat for that day succeed too (and vice versa) — the two
 // interactions have independent, separately-confirmed content.
-const DISTORTION_CONTEXTS = new Map([[3, DAY3_DISTORTION_CONTEXT]]);
+const DISTORTION_CONTEXTS = new Map([
+  [3, DAY3_DISTORTION_CONTEXT],
+  [4, DAY4_DISTORTION_CONTEXT],
+]);
 
 export class DistortionContextError extends Error {
   constructor(message, code) {

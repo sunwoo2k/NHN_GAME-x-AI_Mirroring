@@ -1,9 +1,12 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ScreenName } from './game/screenTypes';
-import type { ChatMessage } from './game/types';
+import type {
+  ChatMessage,
+  MemoryCorrectionDecision,
+} from './game/types';
 import { DAY1_MEMORY_CHOICES, MOCK_DIALOGUE_DAY1 } from './data/day1';
-import { createDay2Dialogue } from './data/day2';
-import { DAY3_DIALOGUE_LINES } from './data/day3';
+import { createDay2Dialogue, DAY2_MEMORY_CHOICES } from './data/day2';
+import { createDay3Dialogue } from './data/day3';
 import { DAY4_DIALOGUE_LINES } from './data/day4';
 import { DAY5_DIALOGUE_LINES } from './data/day5';
 import type { Day5Choice } from './data/day5';
@@ -28,6 +31,7 @@ import { Day2InspectModal } from './screens/day2/Day2InspectModal';
 import { Day3InspectModal } from './screens/day3/Day3InspectModal';
 import type { Day3FrameSide } from './screens/day3/Day3InspectModal';
 import { Day4InspectModal } from './screens/day4/Day4InspectModal';
+import { Day4MemoryComparison } from './screens/day4/Day4MemoryComparison';
 import { Day5SelectionScreen } from './screens/day5/Day5SelectionScreen';
 import { ChatScreen } from './screens/shared/ChatScreen';
 import { VideoCallScreen } from './screens/shared/VideoCallScreen';
@@ -55,13 +59,18 @@ export default function App() {
   // of being stored redundantly, so nothing ever needs to reverse-match a
   // label back to an ID.
   const [selectedDay1MemoryId, setSelectedDay1MemoryId] = useState<string | null>(null);
+  const [selectedDay2MemoryId, setSelectedDay2MemoryId] = useState<string | null>(null);
   const [day1PhotoFlipped, setDay1PhotoFlipped] = useState(false);
   const [day1RequiredClueComplete, setDay1RequiredClueComplete] = useState(false);
   const [day2RequiredClueComplete, setDay2RequiredClueComplete] = useState(false);
   const [day3FrameSide, setDay3FrameSide] = useState<Day3FrameSide>('front');
   const [day3RequiredClueComplete, setDay3RequiredClueComplete] = useState(false);
+  const [day3MemoryDecision, setDay3MemoryDecision] =
+    useState<MemoryCorrectionDecision | null>(null);
   const [day4PrescriptionRevealed, setDay4PrescriptionRevealed] = useState(false);
   const [day4RequiredClueComplete, setDay4RequiredClueComplete] = useState(false);
+  const [day4MemoryComparisonOpen, setDay4MemoryComparisonOpen] = useState(false);
+  const day4MemoryDecisionRef = useRef<MemoryCorrectionDecision | null>(null);
   // Day-scoped AI chat history, owned here (not by ChatScreen) so leaving
   // and re-entering the chat during the same day keeps prior messages.
   const [chatHistoryByDay, setChatHistoryByDay] = useState<
@@ -71,7 +80,11 @@ export default function App() {
   const selectedDay1Memory = DAY1_MEMORY_CHOICES.find(
     (choice) => choice.id === selectedDay1MemoryId,
   );
+  const selectedDay2Memory = DAY2_MEMORY_CHOICES.find(
+    (choice) => choice.id === selectedDay2MemoryId,
+  );
   const firstMemoryText = selectedDay1Memory?.label ?? '';
+  const day3Dialogue = createDay3Dialogue(day3MemoryDecision);
 
   // Handlers
   const openModal = (id: string) => { setInspectClueId(id); setPrevScreen(currentScreen); setCurrentScreen('InspectModal'); };
@@ -83,7 +96,16 @@ export default function App() {
     setClues(prev => prev.map(c => c.id === id ? { ...c, acquired: true } : c));
   };
 
-  const goHome = () => { setCurrentScreen('Title'); setCurrentDay(0); };
+  const goHome = () => {
+    setCurrentScreen('Title');
+    setCurrentDay(0);
+    setSelectedDay1MemoryId(null);
+    setSelectedDay2MemoryId(null);
+    setDay3MemoryDecision(null);
+    setDay4MemoryComparisonOpen(false);
+    day4MemoryDecisionRef.current = null;
+    setChatHistoryByDay({});
+  };
 
   const handleDay5Choice = (choice: Day5Choice) => {
     setCurrentScreen(choice === 'face' ? 'EndingTruth' : 'EndingCage');
@@ -113,6 +135,7 @@ export default function App() {
   };
 
   const resetDay2State = () => {
+    setSelectedDay2MemoryId(null);
     setDay2RequiredClueComplete(false);
     setClues((prev) => prev.map((c) => (c.id === 'c2' ? { ...c, acquired: false } : c)));
     setCurrentDay(2);
@@ -120,6 +143,7 @@ export default function App() {
   };
 
   const resetDay3State = () => {
+    setDay3MemoryDecision(null);
     setDay3FrameSide('front');
     setDay3RequiredClueComplete(false);
     setClues((prev) => prev.map((c) => (c.id === 'c3' ? { ...c, acquired: false } : c)));
@@ -128,6 +152,8 @@ export default function App() {
   };
 
   const resetDay4State = () => {
+    setDay4MemoryComparisonOpen(false);
+    day4MemoryDecisionRef.current = null;
     setDay4PrescriptionRevealed(false);
     setDay4RequiredClueComplete(false);
     setClues((prev) => prev.map((c) => (c.id === 'c4' ? { ...c, acquired: false } : c)));
@@ -137,13 +163,17 @@ export default function App() {
 
   const resetAllState = () => {
     setSelectedDay1MemoryId(null);
+    setSelectedDay2MemoryId(null);
     setDay1PhotoFlipped(false);
     setDay1RequiredClueComplete(false);
     setDay2RequiredClueComplete(false);
     setDay3FrameSide('front');
     setDay3RequiredClueComplete(false);
+    setDay3MemoryDecision(null);
     setDay4PrescriptionRevealed(false);
     setDay4RequiredClueComplete(false);
+    setDay4MemoryComparisonOpen(false);
+    day4MemoryDecisionRef.current = null;
     setChatHistoryByDay({});
     setClues((prev) => prev.map((c) => ({ ...c, acquired: false })));
     setCurrentDay(0);
@@ -164,6 +194,8 @@ export default function App() {
             <Day2DialogueScreen
               dialogueData={createDay2Dialogue(firstMemoryText)}
               onNextScreen={setCurrentScreen}
+              selectedMemoryId={selectedDay2MemoryId}
+              onSelectMemory={setSelectedDay2MemoryId}
             />
           );
         }
@@ -171,8 +203,11 @@ export default function App() {
         if (currentDay === 3) {
           return (
             <Day3DialogueScreen
-              dialogueData={DAY3_DIALOGUE_LINES}
+              dialogueData={day3Dialogue}
               onNextScreen={setCurrentScreen}
+              selectedMemory={selectedDay1Memory ?? null}
+              memoryDecision={day3MemoryDecision}
+              onResolveMemory={setDay3MemoryDecision}
             />
           );
         }
@@ -236,12 +271,31 @@ export default function App() {
         }
 
         if (currentDay === 4) {
+          if (day4MemoryComparisonOpen && selectedDay2Memory) {
+            return (
+              <Day4MemoryComparison
+                selectedMemory={selectedDay2Memory}
+                onResolve={(decision) => {
+                  day4MemoryDecisionRef.current = decision;
+                  setDay4MemoryComparisonOpen(false);
+                  setCurrentDay(5);
+                  setCurrentScreen('Dialogue');
+                }}
+              />
+            );
+          }
+
           return (
             <Day4ExplorationScreen
               clues={clues}
               openModal={openModal}
               openNotebook={openNotebook}
               onNextDay={() => {
+                if (selectedDay2Memory) {
+                  setDay4MemoryComparisonOpen(true);
+                  return;
+                }
+
                 setCurrentDay(5);
                 setCurrentScreen('Dialogue');
               }}
@@ -386,11 +440,16 @@ export default function App() {
               <Day2DialogueScreen
                 dialogueData={createDay2Dialogue(firstMemoryText)}
                 onNextScreen={() => {}}
+                selectedMemoryId={selectedDay2MemoryId}
+                onSelectMemory={setSelectedDay2MemoryId}
               />
             ) : currentDay === 3 ? (
               <Day3DialogueScreen
-                dialogueData={DAY3_DIALOGUE_LINES}
+                dialogueData={day3Dialogue}
                 onNextScreen={() => {}}
+                selectedMemory={selectedDay1Memory ?? null}
+                memoryDecision={day3MemoryDecision}
+                onResolveMemory={setDay3MemoryDecision}
               />
             ) : currentDay === 4 ? (
               <Day4DialogueScreen
